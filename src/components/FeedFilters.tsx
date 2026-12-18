@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import type { FeedSort, Genre, Tag } from "@/lib/types";
+import { API_ROUTES, type FeedSort, type Genre, type Tag } from "@/lib/types";
 
 interface FeedFiltersProps {
   genres: Genre[];
@@ -123,7 +123,15 @@ export function FeedFilters({
         <button
           type="button"
           aria-pressed={spoilers === "show"}
-          onClick={() => updateParam("spoilers", spoilers === "hide" ? "show" : null)}
+          onClick={() => {
+            const next = spoilers === "hide" ? "show" : "hide";
+            updateParam("spoilers", next);
+            void fetch(API_ROUTES.spoilerPreference, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ spoilers: next }),
+            }).catch(() => {});
+          }}
           className={`font-medium transition-colors ${
             spoilers === "hide" ? "text-accent" : "text-ink-body hover:text-ink"
           }`}

@@ -7,6 +7,7 @@ import {
   type FeedSort,
   type GameDetail,
 } from "@/lib/types";
+import { resolveSpoilerDefault } from "@/lib/session";
 import { fetchServerApi } from "@/components/server-api";
 import { DialogueRow } from "@/components/DialogueRow";
 import { FeedFilters } from "@/components/FeedFilters";
@@ -47,7 +48,7 @@ async function GameDetailContent({ params, searchParams }: GameDetailPageProps) 
   const sort = normalizeSort(firstParam(resolvedSearch.sort));
   const tag = firstParam(resolvedSearch.tag);
   const genre = firstParam(resolvedSearch.genre);
-  const spoilers = firstParam(resolvedSearch.spoilers) === "show" ? "show" : "hide";
+  const spoilers = await resolveSpoilerDefault(firstParam(resolvedSearch.spoilers));
 
   const feedQuery = new URLSearchParams({ game: slug });
   if (sort !== "top") feedQuery.set("sort", sort);
@@ -165,7 +166,12 @@ async function GameDetailContent({ params, searchParams }: GameDetailPageProps) 
         ) : (
           <div>
             {items.map((dialogue) => (
-              <DialogueRow key={dialogue.id} dialogue={dialogue} showCover={false} />
+              <DialogueRow
+                key={dialogue.id}
+                dialogue={dialogue}
+                showCover={false}
+                defaultRevealSpoilers={spoilers === "show"}
+              />
             ))}
           </div>
         )}

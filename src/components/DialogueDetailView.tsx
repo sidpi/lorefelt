@@ -1,9 +1,16 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
-import type { ApiError, DialogueDetail } from "@/lib/types";
-import { formatCurlyQuote } from "@/components/api-client";
+import {
+  API_ROUTES,
+  MAX_QUOTE_LENGTH,
+  type ApiError,
+  type DialogueDetail,
+  type UpdateDialogueRequest,
+} from "@/lib/types";
+import { formatCurlyQuote, parseApiError } from "@/components/api-client";
 import { BookmarkButton } from "@/components/BookmarkButton";
 import { GameCover } from "@/components/GameCover";
 import { RateLimitBanner } from "@/components/RateLimitBanner";
@@ -12,15 +19,116 @@ import { VoteButton } from "@/components/VoteButton";
 
 interface DialogueDetailViewProps {
   dialogue: DialogueDetail;
+  defaultRevealSpoilers?: boolean;
 }
 
-export function DialogueDetailView({ dialogue }: DialogueDetailViewProps) {
-  const [revealed, setRevealed] = useState(!dialogue.isSpoiler);
+export function DialogueDetailView({
+  dialogue,
+  defaultRevealSpoilers = false,
+}: DialogueDetailViewProps) {
+  const router = useRouter();
+  const [manuallyRevealed, setManuallyRevealed] = useState(false);
   const [voteError, setVoteError] = useState<ApiError | null>(null);
   const [bookmarkError, setBookmarkError] = useState<ApiError | null>(null);
+  const [actionError, setActionError] = useState<ApiError | null>(null);
 
+  const [editing, setEditing] = useState(false);
+  const [editQuoteText, setEditQuoteText] = useState(dialogue.quoteText);
+  const [editCharacterName, setEditCharacterName] = useState(dialogue.characterName ?? "");
+  const [editContextNote, setEditContextNote] = useState(dialogue.contextNote ?? "");
+  const [editIsSpoiler, setEditIsSpoiler] = useState(dialogue.isSpoiler);
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  const [confirmingRemove, setConfirmingRemove] = useState(false);
+  const [removing, setRemoving] = useState(false);
+
+  const revealed = !dialogue.isSpoiler || defaultRevealSpoilers || manuallyRevealed;
   const yearLabel = dialogue.game.releaseYear ? ` (${dialogue.game.releaseYear})` : "";
   const isDiscord = dialogue.author.tier === "discord";
+  const canEditQuote = dialogue.voteCount === 0 && dialogue.reflectionCount === 0;
+
+  function startEditing() {
+    setEditQuoteText(dialogue.quoteText);
+    setEditCharacterName(dialogue.characterName ?? "");
+    setEditContextNote(dialogue.contextNote ?? "");
+    setEditIsSpoiler(dialogue.isSpoiler);
+    setActionError(null);
+    setConfirmingRemove(false);
+    setEditing(true);
+  }
+
+  async function handleSaveEdit(event: React.FormEvent) {
+    event.preventDefault();
+    if (savingEdit) return;
+
+    const payload: UpdateDialogueRequest = {
+      characterName: editCharacterName.trim(),
+      contextNote: editContextNote.trim(),
+      isSpoiler: editIsSpoiler,
+    };
+
+    if (canEditQuote) {
+      const trimmedQuote = editQuoteText.trim();
+      if (!trimmedQuote || trimmedQuote.length > MAX_QUOTE_LENGTH) return;
+      payload.quoteText = trimmedQuote;
+    }
+
+    setSavingEdit(true);
+    setActionError(null);
+
+    try {
+      const response = await fetch(API_ROUTES.dialogue(dialogue.id), {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      if (!response.ok) {
+        setActionError(await parseApiError(response));
+        return;
+      }
+
+      setEditing(false);
+      router.refresh();
+    } catch {
+      setActionError({
+        error: "Could not save changes right now.",
+        code: "server_error",
+      });
+    } finally {
+      setSavingEdit(false);
+    }
+  }
+
+  async function handleRemove() {
+    if (removing) return;
+
+    setRemoving(true);
+    setActionError(null);
+
+    try {
+      const response = await fetch(API_ROUTES.dialogue(dialogue.id), {
+        method: "DELETE",
+      });
+
+      if (!response.ok) {
+        setActionError(await parseApiError(response));
+        setConfirmingRemove(false);
+        return;
+      }
+
+      router.push("/");
+      router.refresh();
+    } catch {
+      setActionError({
+        error: "Could not remove this line right now.",
+        code: "server_error",
+      });
+      setConfirmingRemove(false);
+    } finally {
+      setRemoving(false);
+    }
+  }
 
   return (
     <section aria-label="Dialogue detail" className="hairline-b pb-8">
@@ -46,7 +154,111 @@ export function DialogueDetailView({ dialogue }: DialogueDetailViewProps) {
             </Link>
           </p>
 
-          {dialogue.isSpoiler && !revealed ? (
+          {editing ? (
+            <form onSubmit={handleSaveEdit} className="space-y-4 pt-1">
+              {canEditQuote ? (
+                <div className="space-y-1.5">
+                  <div className="flex items-baseline justify-between gap-4">
+                    <label htmlFor="edit-quote-text" className="text-[13px] font-medium text-ink">
+                      Dialogue line
+                    </label>
+                    <span
+                      className={`font-mono text-xs tabular ${
+                        editQuoteText.length > MAX_QUOTE_LENGTH ? "text-danger" : "text-ink-muted"
+                      }`}
+                    >
+                      {editQuoteText.length} / {MAX_QUOTE_LENGTH}
+                    </span>
+                  </div>
+                  <textarea
+                    id="edit-quote-text"
+                    rows={4}
+                    value={editQuoteText}
+                    onChange={(e) => setEditQuoteText(e.target.value)}
+                    maxLength={MAX_QUOTE_LENGTH + 50}
+                    className="w-full max-w-[62ch] rounded-md border border-hairline bg-surface px-3.5 py-3 font-serif text-xl leading-relaxed text-ink placeholder:text-ink-muted focus:border-accent"
+                  />
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <p className="text-[13px] font-medium text-ink">Dialogue line</p>
+                  <blockquote className="quote-measure rounded-md border border-hairline bg-surface px-3.5 py-2.5 font-serif text-lg leading-relaxed text-ink-body">
+                    {formatCurlyQuote(dialogue.quoteText)}
+                  </blockquote>
+                  <p className="text-xs text-ink-muted">
+                    Quote text is read-only once votes or reflections have been added.
+                  </p>
+                </div>
+              )}
+
+              <div className="grid max-w-[62ch] gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <label htmlFor="edit-character-name" className="block text-[13px] font-medium text-ink">
+                    Character or speaker
+                  </label>
+                  <input
+                    id="edit-character-name"
+                    type="text"
+                    value={editCharacterName}
+                    onChange={(e) => setEditCharacterName(e.target.value)}
+                    maxLength={120}
+                    placeholder="e.g. Kim Kitsuragi"
+                    className="w-full rounded-md border border-hairline bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-accent"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="edit-context-note" className="block text-[13px] font-medium text-ink">
+                    Scene or chapter
+                  </label>
+                  <input
+                    id="edit-context-note"
+                    type="text"
+                    value={editContextNote}
+                    onChange={(e) => setEditContextNote(e.target.value)}
+                    maxLength={200}
+                    placeholder="e.g. Whirling-in-Rags, Day 3"
+                    className="w-full rounded-md border border-hairline bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-accent"
+                  />
+                </div>
+              </div>
+
+              <label className="flex items-start gap-2.5 text-[13px] text-ink-body">
+                <input
+                  type="checkbox"
+                  checked={editIsSpoiler}
+                  onChange={(e) => setEditIsSpoiler(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-hairline bg-surface accent-accent"
+                />
+                <span>Contains late-game spoilers</span>
+              </label>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="submit"
+                  disabled={
+                    savingEdit ||
+                    (canEditQuote &&
+                      (!editQuoteText.trim() || editQuoteText.length > MAX_QUOTE_LENGTH))
+                  }
+                  className="rounded-md bg-accent px-4 py-1.5 text-xs font-semibold text-accent-ink disabled:opacity-40"
+                >
+                  {savingEdit ? "Saving…" : "Save changes"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditing(false);
+                    setActionError(null);
+                  }}
+                  disabled={savingEdit}
+                  className="rounded-md border border-hairline px-3.5 py-1.5 text-xs font-medium text-ink-body hover:text-ink disabled:opacity-60"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          ) : dialogue.isSpoiler && !revealed ? (
             <div className="space-y-3">
               <p className="text-sm font-medium text-ink-muted">
                 {dialogue.game.name}
@@ -55,7 +267,7 @@ export function DialogueDetailView({ dialogue }: DialogueDetailViewProps) {
               <button
                 type="button"
                 aria-expanded={revealed}
-                onClick={() => setRevealed(true)}
+                onClick={() => setManuallyRevealed(true)}
                 className="rounded-md border border-hairline bg-surface px-4 py-2.5 text-sm font-medium text-accent transition-colors hover:bg-surface-raised"
               >
                 Dialogue and scene hidden — click to reveal
@@ -86,7 +298,14 @@ export function DialogueDetailView({ dialogue }: DialogueDetailViewProps) {
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
               <span>
                 Posted by{" "}
-                {isDiscord ? (
+                {isDiscord && dialogue.author.username ? (
+                  <Link
+                    href={`/u/${encodeURIComponent(dialogue.author.username)}`}
+                    className="text-ink-body hover:text-ink hover:underline"
+                  >
+                    @{dialogue.author.handle} ✓
+                  </Link>
+                ) : isDiscord ? (
                   <span className="text-ink-body">@{dialogue.author.handle} ✓</span>
                 ) : (
                   <span>{dialogue.author.handle} (Guest)</span>
@@ -125,6 +344,53 @@ export function DialogueDetailView({ dialogue }: DialogueDetailViewProps) {
                   </span>
                 </>
               ) : null}
+
+              {dialogue.isAuthor ? (
+                <>
+                  <span aria-hidden="true">·</span>
+                  {confirmingRemove ? (
+                    <span className="inline-flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleRemove}
+                        disabled={removing}
+                        className="font-medium text-danger hover:underline disabled:opacity-60"
+                      >
+                        {removing ? "Removing…" : "Confirm remove"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmingRemove(false)}
+                        disabled={removing}
+                        className="text-ink-muted hover:text-ink disabled:opacity-60"
+                      >
+                        Cancel
+                      </button>
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={startEditing}
+                        className="text-ink-body hover:text-ink hover:underline"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActionError(null);
+                          setEditing(false);
+                          setConfirmingRemove(true);
+                        }}
+                        className="text-ink-muted hover:text-danger hover:underline"
+                      >
+                        Remove
+                      </button>
+                    </span>
+                  )}
+                </>
+              ) : null}
             </div>
 
             <div className="flex items-center gap-2">
@@ -132,7 +398,10 @@ export function DialogueDetailView({ dialogue }: DialogueDetailViewProps) {
                 dialogueId={dialogue.id}
                 initialBookmarked={dialogue.isBookmarked}
                 onError={(err) => {
-                  if (err) setVoteError(null);
+                  if (err) {
+                    setVoteError(null);
+                    setActionError(null);
+                  }
                   setBookmarkError(err);
                 }}
               />
@@ -141,15 +410,18 @@ export function DialogueDetailView({ dialogue }: DialogueDetailViewProps) {
                 initialCount={dialogue.voteCount}
                 initialVoted={dialogue.hasVoted}
                 onError={(err) => {
-                  if (err) setBookmarkError(null);
+                  if (err) {
+                    setBookmarkError(null);
+                    setActionError(null);
+                  }
                   setVoteError(err);
                 }}
               />
             </div>
           </div>
 
-          {bookmarkError || voteError ? (
-            <RateLimitBanner error={bookmarkError ?? voteError} />
+          {bookmarkError || voteError || actionError ? (
+            <RateLimitBanner error={bookmarkError ?? voteError ?? actionError} />
           ) : null}
         </div>
       </div>

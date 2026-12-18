@@ -54,7 +54,18 @@ export function HeroSpotlight({ dialogue }: HeroSpotlightProps) {
           />
           <p className="text-[13px] text-ink-muted">
             Posted by{" "}
-            {isDiscord ? `@${dialogue.author.handle} (Verified)` : `${dialogue.author.handle} (Guest)`}
+            {isDiscord && dialogue.author.username ? (
+              <Link
+                href={`/u/${encodeURIComponent(dialogue.author.username)}`}
+                className="text-ink-body hover:text-ink hover:underline"
+              >
+                @{dialogue.author.handle} (Verified)
+              </Link>
+            ) : isDiscord ? (
+              `@${dialogue.author.handle} (Verified)`
+            ) : (
+              `${dialogue.author.handle} (Guest)`
+            )}
             {firstTag ? (
               <>
                 {" "}

@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { API_ROUTES, type DialogueDetail } from "@/lib/types";
+import { resolveSpoilerDefault } from "@/lib/session";
 import { fetchServerApi } from "@/components/server-api";
 import { DialogueDetailView } from "@/components/DialogueDetailView";
 import { RateLimitBanner } from "@/components/RateLimitBanner";
@@ -19,7 +20,10 @@ export const metadata: Metadata = {
 
 async function QuoteDetailContent({ params }: QuoteDetailPageProps) {
   const { id } = await params;
-  const result = await fetchServerApi<DialogueDetail>(API_ROUTES.dialogue(id));
+  const [result, spoilers] = await Promise.all([
+    fetchServerApi<DialogueDetail>(API_ROUTES.dialogue(id)),
+    resolveSpoilerDefault(),
+  ]);
   const dialogue = result.data;
 
   if (!dialogue) {
@@ -51,7 +55,7 @@ async function QuoteDetailContent({ params }: QuoteDetailPageProps) {
 
   return (
     <div className="space-y-8">
-      <DialogueDetailView dialogue={dialogue} />
+      <DialogueDetailView dialogue={dialogue} defaultRevealSpoilers={spoilers === "show"} />
       <ReflectionComposer
         dialogueId={dialogue.id}
         initialReflections={dialogue.reflections}

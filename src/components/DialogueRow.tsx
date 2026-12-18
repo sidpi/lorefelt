@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import type { ApiError, Dialogue } from "@/lib/types";
 import { formatCurlyQuote } from "@/components/api-client";
+import { BookmarkButton } from "@/components/BookmarkButton";
 import { GameCover } from "@/components/GameCover";
 import { RateLimitBanner } from "@/components/RateLimitBanner";
 import { VoteButton } from "@/components/VoteButton";
@@ -11,11 +12,17 @@ import { VoteButton } from "@/components/VoteButton";
 interface DialogueRowProps {
   dialogue: Dialogue;
   showCover?: boolean;
+  defaultRevealSpoilers?: boolean;
 }
 
-export function DialogueRow({ dialogue, showCover = true }: DialogueRowProps) {
-  const [revealed, setRevealed] = useState(!dialogue.isSpoiler);
+export function DialogueRow({
+  dialogue,
+  showCover = true,
+  defaultRevealSpoilers = false,
+}: DialogueRowProps) {
+  const [manuallyRevealed, setManuallyRevealed] = useState(false);
   const [voteError, setVoteError] = useState<ApiError | null>(null);
+  const revealed = !dialogue.isSpoiler || defaultRevealSpoilers || manuallyRevealed;
 
   const visibleTags = dialogue.tags.slice(0, 3);
   const yearLabel = dialogue.game.releaseYear ? ` (${dialogue.game.releaseYear})` : "";
@@ -46,7 +53,7 @@ export function DialogueRow({ dialogue, showCover = true }: DialogueRowProps) {
                 <button
                   type="button"
                   aria-expanded={revealed}
-                  onClick={() => setRevealed(true)}
+                  onClick={() => setManuallyRevealed(true)}
                   className="rounded-md border border-hairline bg-surface px-3.5 py-2.5 text-sm font-medium text-accent transition-colors hover:bg-surface-raised"
                 >
                   Dialogue and scene hidden — click to reveal
@@ -82,7 +89,14 @@ export function DialogueRow({ dialogue, showCover = true }: DialogueRowProps) {
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
               <span>
                 by{" "}
-                {isDiscord ? (
+                {isDiscord && dialogue.author.username ? (
+                  <Link
+                    href={`/u/${encodeURIComponent(dialogue.author.username)}`}
+                    className="text-ink-body hover:text-ink hover:underline"
+                  >
+                    @{dialogue.author.handle} ✓
+                  </Link>
+                ) : isDiscord ? (
                   <span className="text-ink-body">@{dialogue.author.handle} ✓</span>
                 ) : (
                   <span>{dialogue.author.handle} (Guest)</span>
@@ -110,21 +124,21 @@ export function DialogueRow({ dialogue, showCover = true }: DialogueRowProps) {
                 {dialogue.reflectionCount}{" "}
                 {dialogue.reflectionCount === 1 ? "reflection" : "reflections"}
               </Link>
-
-              {dialogue.isBookmarked ? (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="text-ink-body">Saved</span>
-                </>
-              ) : null}
             </div>
 
-            <VoteButton
-              dialogueId={dialogue.id}
-              initialCount={dialogue.voteCount}
-              initialVoted={dialogue.hasVoted}
-              onError={setVoteError}
-            />
+            <div className="flex shrink-0 items-center gap-2">
+              <BookmarkButton
+                dialogueId={dialogue.id}
+                initialBookmarked={dialogue.isBookmarked}
+                onError={setVoteError}
+              />
+              <VoteButton
+                dialogueId={dialogue.id}
+                initialCount={dialogue.voteCount}
+                initialVoted={dialogue.hasVoted}
+                onError={setVoteError}
+              />
+            </div>
           </div>
 
           {voteError ? <RateLimitBanner error={voteError} className="mt-2" /> : null}

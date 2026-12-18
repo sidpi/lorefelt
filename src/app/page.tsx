@@ -8,6 +8,7 @@ import {
   type Genre,
   type Tag,
 } from "@/lib/types";
+import { resolveSpoilerDefault } from "@/lib/session";
 import { fetchServerApi } from "@/components/server-api";
 import { DialogueRow } from "@/components/DialogueRow";
 import { FeedFilters } from "@/components/FeedFilters";
@@ -30,10 +31,6 @@ function normalizeSort(value: string | undefined): FeedSort {
   return "top";
 }
 
-function normalizeSpoilers(value: string | undefined): "hide" | "show" {
-  return value === "show" ? "show" : "hide";
-}
-
 async function FeedContent({ searchParams }: HomePageProps) {
   const resolved = await searchParams;
   const game = firstParam(resolved.game);
@@ -41,7 +38,7 @@ async function FeedContent({ searchParams }: HomePageProps) {
   const tag = firstParam(resolved.tag);
   const cursor = firstParam(resolved.cursor);
   const sort = normalizeSort(firstParam(resolved.sort));
-  const spoilers = normalizeSpoilers(firstParam(resolved.spoilers));
+  const spoilers = await resolveSpoilerDefault(firstParam(resolved.spoilers));
 
   const query = new URLSearchParams();
   if (game) query.set("game", game);
@@ -133,7 +130,11 @@ async function FeedContent({ searchParams }: HomePageProps) {
           ) : (
             <div>
               {streamItems.map((dialogue) => (
-                <DialogueRow key={dialogue.id} dialogue={dialogue} />
+                <DialogueRow
+                  key={dialogue.id}
+                  dialogue={dialogue}
+                  defaultRevealSpoilers={spoilers === "show"}
+                />
               ))}
             </div>
           )}
