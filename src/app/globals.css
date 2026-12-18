@@ -12,6 +12,9 @@
   --accent: #3cffd0;
   --accent-ink: #0e1513;
   --danger: #ff8f7a;
+  --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-micro: 160ms;
+  --duration-panel: 240ms;
 }
 
 @theme inline {
@@ -60,4 +63,49 @@ body {
 
 @utility hairline-b {
   border-bottom: 1px solid var(--hairline);
+}
+
+@keyframes lore-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes lore-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@utility animate-lore-enter {
+  animation: lore-fade-up var(--duration-panel) var(--ease-editorial) both;
+}
+
+@utility animate-lore-fade {
+  animation: lore-fade-in var(--duration-micro) var(--ease-editorial) both;
+}
+
+@utility transition-editorial {
+  transition-property: color, background-color, border-color, opacity, transform;
+  transition-duration: var(--duration-micro);
+  transition-timing-function: var(--ease-editorial);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
