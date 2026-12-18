@@ -1,0 +1,74 @@
+import { sql } from "drizzle-orm";
+import type { NextRequest } from "next/server";
+import {
+  GUEST_COOKIE_NAME,
+  envValue,
+  getAppEnv,
+  getDb,
+  resolveGuestSecret,
+  verifyGuestToken,
+  type ActorRef,
+} from "./api";
+import { auth } from "./auth";
+
+export type Actor = ActorRef;
+
+export async function guestSecret(): Promise<string> {
+  const env = await getAppEnv();
+  return resolveGuestSecret(envValue(env, "GUEST_SESSION_SECRET"));
+}
+
+export async function resolveActor(request: NextRequest): Promise<Actor | null> {
+  let session = null;
+  try {
+    session = await auth();
+  } catch {
+    session = null;
+  }
+
+  const userId = session?.user?.id;
+  if (userId) {
+    const db = await getDb();
+    const row = await db.get<{ id: string; display_name: string; avatar_url: string | null }>(
+      sql`SELECT id, display_name, avatar_url FROM users WHERE id = ${userId} LIMIT 1`,
+    );
+    if (row) {
+      return {
+        tier: "discord",
+        id: row.id,
+        handle: row.display_name,
+        avatarUrl: row.avatar_url,
+      };
+    }
+    return {
+      tier: "discord",
+      id: userId,
+      handle: session?.user?.name ?? "discord",
+      avatarUrl: session?.user?.image ?? null,
+    };
+  }
+
+  const token = request.cookies.get(GUEST_COOKIE_NAME)?.value;
+  if (!token) return null;
+  const payload = await verifyGuestToken(token, await guestSecret());
+  if (!payload) return null;
+
+  const db = await getDb();
+  const guest = await db.get<{
+    id: string;
+    display_name: string;
+    is_blocked: number | boolean;
+    expires_at: number;
+  }>(
+    sql`SELECT id, display_name, is_blocked, expires_at
+        FROM guest_sessions WHERE id = ${payload.id} LIMIT 1`,
+  );
+  if (!guest || Boolean(guest.is_blocked) || guest.expires_at <= Date.now()) return null;
+
+  return {
+    tier: "guest",
+    id: guest.id,
+    handle: guest.display_name,
+    avatarUrl: null,
+  };
+}
