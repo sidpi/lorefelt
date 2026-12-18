@@ -1,6 +1,8 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Inter, JetBrains_Mono, Newsreader } from "next/font/google";
+import { HeaderAuth } from "@/components/HeaderAuth";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
@@ -51,13 +53,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               </nav>
 
               <div className="flex shrink-0 items-center gap-2">
-                <Link
-                  href="/login"
-                  className="inline-flex h-9 items-center whitespace-nowrap rounded-full border border-hairline px-3 text-sm text-ink-body hover:text-ink"
+                <Suspense
+                  fallback={
+                    <span
+                      aria-hidden="true"
+                      className="inline-flex h-9 w-20 rounded-full border border-hairline bg-surface sm:w-32"
+                    />
+                  }
                 >
-                  <span className="hidden sm:inline">Sign in with Discord</span>
-                  <span className="sm:hidden">Sign in</span>
-                </Link>
+                  <HeaderAuth />
+                </Suspense>
                 <Link
                   href="/submit"
                   className="inline-flex h-9 items-center whitespace-nowrap rounded-full bg-accent px-3 text-sm font-medium text-accent-ink"

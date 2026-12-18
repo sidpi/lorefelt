@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import type { ApiError, DialogueDetail } from "@/lib/types";
 import { formatCurlyQuote } from "@/components/api-client";
+import { BookmarkButton } from "@/components/BookmarkButton";
 import { GameCover } from "@/components/GameCover";
 import { RateLimitBanner } from "@/components/RateLimitBanner";
 import { RelativeDate } from "@/components/RelativeDate";
@@ -16,6 +17,7 @@ interface DialogueDetailViewProps {
 export function DialogueDetailView({ dialogue }: DialogueDetailViewProps) {
   const [revealed, setRevealed] = useState(!dialogue.isSpoiler);
   const [voteError, setVoteError] = useState<ApiError | null>(null);
+  const [bookmarkError, setBookmarkError] = useState<ApiError | null>(null);
 
   const yearLabel = dialogue.game.releaseYear ? ` (${dialogue.game.releaseYear})` : "";
   const isDiscord = dialogue.author.tier === "discord";
@@ -125,15 +127,30 @@ export function DialogueDetailView({ dialogue }: DialogueDetailViewProps) {
               ) : null}
             </div>
 
-            <VoteButton
-              dialogueId={dialogue.id}
-              initialCount={dialogue.voteCount}
-              initialVoted={dialogue.hasVoted}
-              onError={setVoteError}
-            />
+            <div className="flex items-center gap-2">
+              <BookmarkButton
+                dialogueId={dialogue.id}
+                initialBookmarked={dialogue.isBookmarked}
+                onError={(err) => {
+                  if (err) setVoteError(null);
+                  setBookmarkError(err);
+                }}
+              />
+              <VoteButton
+                dialogueId={dialogue.id}
+                initialCount={dialogue.voteCount}
+                initialVoted={dialogue.hasVoted}
+                onError={(err) => {
+                  if (err) setBookmarkError(null);
+                  setVoteError(err);
+                }}
+              />
+            </div>
           </div>
 
-          {voteError ? <RateLimitBanner error={voteError} /> : null}
+          {bookmarkError || voteError ? (
+            <RateLimitBanner error={bookmarkError ?? voteError} />
+          ) : null}
         </div>
       </div>
     </section>
