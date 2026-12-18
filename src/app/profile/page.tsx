@@ -3,21 +3,30 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
+  getAccountSettings,
   getDb,
   getProfileStats,
-  listAuthorDialogues,
-  listBookmarkedDialogues,
+  listAuthorDialoguesPaged,
+  listAuthorReflections,
+  listBookmarkedDialoguesPaged,
 } from "@/lib/api";
-import { resolveServerActor } from "@/lib/session";
+import { resolveServerActor, resolveSpoilerDefault } from "@/lib/session";
 import { DialogueRow } from "@/components/DialogueRow";
-import { signOutAction } from "@/app/login/actions";
+import { ProfileSettingsForm } from "@/components/ProfileSettingsForm";
+import { RelativeDate } from "@/components/RelativeDate";
+import { formatCurlyQuote } from "@/components/api-client";
+import { refreshDiscordProfileAction, signOutAction } from "@/app/login/actions";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Profile",
-  description: "Your shared lines and saved bookmarks on Lorefelt.",
+  description: "Your shared lines, reflections, saved bookmarks, and settings on Lorefelt.",
 };
+
+const PAGE_SIZE = 20;
+
+type ProfileTab = "posts" | "saved" | "reflections" | "settings";
 
 interface ProfilePageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -28,31 +37,76 @@ function firstParam(value: string | string[] | undefined): string | undefined {
   return value;
 }
 
+function normalizeTab(rawTab: string | undefined, isDiscord: boolean): ProfileTab {
+  if (rawTab === "reflections") return "reflections";
+  if (isDiscord && rawTab === "saved") return "saved";
+  if (isDiscord && rawTab === "settings") return "settings";
+  return "posts";
+}
+
+function normalizePage(rawPage: string | undefined): number {
+  const parsed = rawPage ? Number.parseInt(rawPage, 10) : 1;
+  return Number.isFinite(parsed) && parsed > 1 ? parsed : 1;
+}
+
+function tabHref(tab: ProfileTab, page = 1): string {
+  const params = new URLSearchParams({ tab });
+  if (page > 1) params.set("page", String(page));
+  return `/profile?${params.toString()}`;
+}
+
 async function ProfileContent({ searchParams }: ProfilePageProps) {
-  const actor = await resolveServerActor();
+  const [actor, spoilers] = await Promise.all([
+    resolveServerActor(),
+    resolveSpoilerDefault(),
+  ]);
+
   if (!actor) {
     redirect("/login");
   }
 
   const resolved = await searchParams;
-  const rawTab = firstParam(resolved.tab);
   const isDiscord = actor.tier === "discord";
-  const activeTab = isDiscord && rawTab === "saved" ? "saved" : "posts";
+  const activeTab = normalizeTab(firstParam(resolved.tab), isDiscord);
+  const page = normalizePage(firstParam(resolved.page));
+  const offset = (page - 1) * PAGE_SIZE;
 
   const db = await getDb();
-  const [stats, items] = await Promise.all([
-    getProfileStats(db, actor),
-    activeTab === "saved"
-      ? listBookmarkedDialogues(db, actor)
-      : listAuthorDialogues(db, actor),
+  const stats = await getProfileStats(db, actor);
+
+  const [dialoguesPage, reflectionsPage, settings] = await Promise.all([
+    activeTab === "posts"
+      ? listAuthorDialoguesPaged(db, actor, PAGE_SIZE, offset)
+      : activeTab === "saved"
+        ? listBookmarkedDialoguesPaged(db, actor, PAGE_SIZE, offset)
+        : Promise.resolve(null),
+    activeTab === "reflections"
+      ? listAuthorReflections(db, actor, PAGE_SIZE, offset)
+      : Promise.resolve(null),
+    activeTab === "settings" && isDiscord
+      ? getAccountSettings(db, actor.id)
+      : Promise.resolve(null),
   ]);
 
   const initial = (actor.handle.trim().slice(0, 1) || "?").toUpperCase();
+  const defaultRevealSpoilers = spoilers === "show";
+
+  const tabs: { id: ProfileTab; label: string }[] = isDiscord
+    ? [
+        { id: "posts", label: "Shared lines" },
+        { id: "saved", label: "Saved" },
+        { id: "reflections", label: "Reflections" },
+        { id: "settings", label: "Settings" },
+      ]
+    : [
+        { id: "posts", label: "Shared lines" },
+        { id: "reflections", label: "Reflections" },
+      ];
 
   return (
     <div className="mx-auto max-w-[820px] space-y-8 py-2">
       <header className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-4 min-w-0">
+        <div className="flex min-w-0 items-center gap-4">
           {isDiscord && actor.avatarUrl ? (
             <img
               src={actor.avatarUrl}
@@ -76,13 +130,39 @@ async function ProfileContent({ searchParams }: ProfilePageProps) {
               {actor.handle}
             </h1>
             <p className="text-sm text-ink-muted">
-              {isDiscord
-                ? `${actor.username ? `@${actor.username} · ` : ""}Verified Discord member`
-                : "Guest pass"}
+              {isDiscord ? (
+                <>
+                  {actor.username ? (
+                    <>
+                      <Link
+                        href={`/u/${encodeURIComponent(actor.username)}`}
+                        className="text-ink-body hover:text-ink hover:underline"
+                      >
+                        @{actor.username}
+                      </Link>
+                      {" · "}
+                    </>
+                  ) : null}
+                  Verified Discord member
+                </>
+              ) : actor.expiresAt ? (
+                <>
+                  Guest pass · expires <RelativeDate iso={actor.expiresAt} /> —{" "}
+                  <Link href="/login" className="text-ink-body hover:text-ink hover:underline">
+                    connect Discord
+                  </Link>{" "}
+                  to keep your lines
+                </>
+              ) : (
+                "Guest pass — connect Discord to keep your lines"
+              )}
             </p>
             <p className="text-xs text-ink-body">
               <span className="font-mono tabular">{stats.submittedCount}</span>{" "}
               {stats.submittedCount === 1 ? "line" : "lines"} shared
+              <span aria-hidden="true"> · </span>
+              <span className="font-mono tabular">{stats.reflectionCount}</span>{" "}
+              {stats.reflectionCount === 1 ? "reflection" : "reflections"}
               {isDiscord ? (
                 <>
                   <span aria-hidden="true"> · </span>
@@ -111,78 +191,196 @@ async function ProfileContent({ searchParams }: ProfilePageProps) {
         </div>
       </header>
 
-      {isDiscord ? (
-        <div className="hairline-b">
-          <nav aria-label="Profile sections" className="flex items-center gap-6">
-            <Link
-              href="/profile?tab=posts"
-              aria-current={activeTab === "posts" ? "page" : undefined}
-              className={`relative pb-3 text-sm transition-colors ${
-                activeTab === "posts" ? "font-semibold text-ink" : "text-ink-muted hover:text-ink"
-              }`}
-            >
-              Shared lines
-              {activeTab === "posts" ? (
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-x-0 -bottom-[1px] h-[2px] bg-accent"
-                />
-              ) : null}
-            </Link>
-            <Link
-              href="/profile?tab=saved"
-              aria-current={activeTab === "saved" ? "page" : undefined}
-              className={`relative pb-3 text-sm transition-colors ${
-                activeTab === "saved" ? "font-semibold text-ink" : "text-ink-muted hover:text-ink"
-              }`}
-            >
-              Saved
-              {activeTab === "saved" ? (
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-x-0 -bottom-[1px] h-[2px] bg-accent"
-                />
-              ) : null}
-            </Link>
-          </nav>
-        </div>
-      ) : (
-        <div className="hairline-b flex flex-wrap items-center justify-between gap-3 pb-3">
-          <h2 className="text-sm font-semibold text-ink">Shared lines</h2>
-          <Link href="/login" className="text-xs text-ink-muted hover:text-ink">
+      <div className="hairline-b flex flex-wrap items-center justify-between gap-4">
+        <nav aria-label="Profile sections" className="flex flex-wrap items-center gap-6">
+          {tabs.map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <Link
+                key={tab.id}
+                href={tabHref(tab.id)}
+                aria-current={isActive ? "page" : undefined}
+                className={`relative pb-3 text-sm transition-colors ${
+                  isActive ? "font-semibold text-ink" : "text-ink-muted hover:text-ink"
+                }`}
+              >
+                {tab.label}
+                {isActive ? (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-0 -bottom-[1px] h-[2px] bg-accent"
+                  />
+                ) : null}
+              </Link>
+            );
+          })}
+        </nav>
+
+        {!isDiscord ? (
+          <Link href="/login" className="pb-3 text-xs text-ink-muted hover:text-ink">
             Connect Discord to save bookmarks
           </Link>
-        </div>
-      )}
+        ) : null}
+      </div>
 
-      <section aria-label={activeTab === "saved" ? "Saved lines" : "Shared lines"}>
-        {items.length === 0 ? (
-          <div className="hairline-b py-12">
-            <p className="font-serif text-xl text-ink">
-              {activeTab === "saved" ? "No saved lines yet." : "No shared lines yet."}
-            </p>
-            <p className="mt-2 max-w-[52ch] text-sm text-ink-muted">
-              {activeTab === "saved"
-                ? "Save quotes from the feed to revisit them here anytime."
-                : "Share a memorable video game line and write why it stayed with you."}
-            </p>
-            <div className="mt-5">
-              <Link
-                href={activeTab === "saved" ? "/" : "/submit"}
-                className="inline-flex rounded-md border border-hairline px-4 py-2 text-xs font-medium text-ink-body transition-colors hover:bg-surface hover:text-ink"
-              >
-                {activeTab === "saved" ? "Browse feed" : "Post a line"}
-              </Link>
+      {activeTab === "settings" && isDiscord ? (
+        <section aria-label="Account settings">
+          {settings ? (
+            <ProfileSettingsForm
+              settings={settings}
+              refreshAction={refreshDiscordProfileAction}
+            />
+          ) : (
+            <div className="hairline-b py-12">
+              <p className="font-serif text-xl text-ink">Settings unavailable</p>
+              <p className="mt-2 text-sm text-ink-muted">
+                We could not load your account settings right now.
+              </p>
             </div>
-          </div>
-        ) : (
-          <div>
-            {items.map((dialogue) => (
-              <DialogueRow key={dialogue.id} dialogue={dialogue} />
-            ))}
-          </div>
-        )}
-      </section>
+          )}
+        </section>
+      ) : null}
+
+      {activeTab === "reflections" && reflectionsPage ? (
+        <section aria-label="Reflections">
+          {reflectionsPage.items.length === 0 ? (
+            <div className="hairline-b py-12">
+              <p className="font-serif text-xl text-ink">No reflections yet.</p>
+              <p className="mt-2 max-w-[52ch] text-sm text-ink-muted">
+                Open any line in the archive and write why it stayed with you.
+              </p>
+              <div className="mt-5">
+                <Link
+                  href="/"
+                  className="inline-flex rounded-md border border-hairline px-4 py-2 text-xs font-medium text-ink-body transition-colors hover:bg-surface hover:text-ink"
+                >
+                  Browse feed
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <div className="divide-y divide-hairline">
+              {reflectionsPage.items.map((item) => (
+                <article key={item.id} className="space-y-2.5 py-6 first:pt-2">
+                  <p className="quote-measure text-[15px] leading-relaxed text-ink">
+                    {item.body}
+                  </p>
+                  <p className="quote-measure font-serif text-sm text-ink-muted">
+                    <Link
+                      href={`/quotes/${item.dialogueId}`}
+                      className="hover:text-ink hover:underline"
+                    >
+                      {formatCurlyQuote(item.quoteText)}
+                    </Link>
+                  </p>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
+                    {item.characterName ? <span>{item.characterName} ·</span> : null}
+                    <Link href={`/games/${item.gameSlug}`} className="hover:text-ink">
+                      {item.gameName}
+                    </Link>
+                    {item.isOriginalPoster ? (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span>Original poster</span>
+                      </>
+                    ) : null}
+                    {item.createdAt ? (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <RelativeDate iso={item.createdAt} />
+                      </>
+                    ) : null}
+                    <span aria-hidden="true">·</span>
+                    <Link
+                      href={`/quotes/${item.dialogueId}`}
+                      className="text-ink-body hover:text-ink hover:underline"
+                    >
+                      View quote
+                    </Link>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+
+          {reflectionsPage.hasMore || page > 1 ? (
+            <div className="flex flex-wrap items-center gap-3 pt-6">
+              {page > 1 ? (
+                <Link
+                  href={tabHref("reflections", page - 1)}
+                  className="inline-flex rounded-md border border-hairline px-4 py-2 text-sm font-medium text-ink-body transition-colors hover:bg-surface hover:text-ink"
+                >
+                  Previous
+                </Link>
+              ) : null}
+              {reflectionsPage.hasMore ? (
+                <Link
+                  href={tabHref("reflections", page + 1)}
+                  className="inline-flex rounded-md border border-hairline px-4 py-2 text-sm font-medium text-ink-body transition-colors hover:bg-surface hover:text-ink"
+                >
+                  Load more
+                </Link>
+              ) : null}
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
+      {(activeTab === "posts" || activeTab === "saved") && dialoguesPage ? (
+        <section aria-label={activeTab === "saved" ? "Saved lines" : "Shared lines"}>
+          {dialoguesPage.items.length === 0 ? (
+            <div className="hairline-b py-12">
+              <p className="font-serif text-xl text-ink">
+                {activeTab === "saved" ? "No saved lines yet." : "No shared lines yet."}
+              </p>
+              <p className="mt-2 max-w-[52ch] text-sm text-ink-muted">
+                {activeTab === "saved"
+                  ? "Save quotes from the feed to revisit them here anytime."
+                  : "Share a memorable video game line and write why it stayed with you."}
+              </p>
+              <div className="mt-5">
+                <Link
+                  href={activeTab === "saved" ? "/" : "/submit"}
+                  className="inline-flex rounded-md border border-hairline px-4 py-2 text-xs font-medium text-ink-body transition-colors hover:bg-surface hover:text-ink"
+                >
+                  {activeTab === "saved" ? "Browse feed" : "Post a line"}
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <div>
+              {dialoguesPage.items.map((dialogue) => (
+                <DialogueRow
+                  key={dialogue.id}
+                  dialogue={dialogue}
+                  defaultRevealSpoilers={defaultRevealSpoilers}
+                />
+              ))}
+            </div>
+          )}
+
+          {dialoguesPage.hasMore || page > 1 ? (
+            <div className="flex flex-wrap items-center gap-3 pt-6">
+              {page > 1 ? (
+                <Link
+                  href={tabHref(activeTab, page - 1)}
+                  className="inline-flex rounded-md border border-hairline px-4 py-2 text-sm font-medium text-ink-body transition-colors hover:bg-surface hover:text-ink"
+                >
+                  Previous
+                </Link>
+              ) : null}
+              {dialoguesPage.hasMore ? (
+                <Link
+                  href={tabHref(activeTab, page + 1)}
+                  className="inline-flex rounded-md border border-hairline px-4 py-2 text-sm font-medium text-ink-body transition-colors hover:bg-surface hover:text-ink"
+                >
+                  Load more
+                </Link>
+              ) : null}
+            </div>
+          ) : null}
+        </section>
+      ) : null}
     </div>
   );
 }
