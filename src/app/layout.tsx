@@ -80,9 +80,19 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-5 sm:py-8">{children}</main>
 
         <footer className="hairline-t">
-          <div className="mx-auto flex max-w-5xl flex-col gap-1 px-4 py-6 text-xs text-ink-muted sm:px-5">
-            <p>Game data and cover art provided by IGDB.</p>
-            <p>Lorefelt is a fan archive. All dialogue belongs to its respective game and studio.</p>
+          <div className="mx-auto flex max-w-5xl flex-col gap-2 px-4 py-6 text-xs text-ink-muted sm:flex-row sm:items-end sm:justify-between sm:px-5">
+            <div className="flex flex-col gap-1">
+              <p>Game data and cover art provided by IGDB.</p>
+              <p>Lorefelt is a fan archive. All dialogue belongs to its respective game and studio.</p>
+            </div>
+            <nav aria-label="Legal" className="flex items-center gap-4">
+              <Link href="/terms" className="hover:text-ink">
+                Terms of Service
+              </Link>
+              <Link href="/privacy" className="hover:text-ink">
+                Privacy Policy
+              </Link>
+            </nav>
           </div>
         </footer>
       </body>
