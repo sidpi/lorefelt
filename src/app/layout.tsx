@@ -26,38 +26,51 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     >
       <body className="min-h-full flex flex-col bg-canvas text-ink">
         <header className="hairline-b sticky top-0 z-10 bg-canvas/95 backdrop-blur">
-          <div className="mx-auto flex max-w-5xl items-center gap-6 px-5 py-4">
-            <Link href="/" className="font-serif text-xl tracking-tight">
-              Lorefelt
-            </Link>
-            <nav className="flex items-center gap-5 text-sm text-ink-muted">
+          <div className="mx-auto max-w-5xl px-4 sm:px-5">
+            <div className="flex h-14 items-center justify-between gap-3">
+              <Link href="/" className="whitespace-nowrap font-serif text-lg tracking-tight sm:text-xl">
+                Lorefelt
+              </Link>
+
+              <nav className="hidden items-center gap-5 text-sm text-ink-muted sm:flex">
+                {NAV.map((item) => (
+                  <Link key={item.href} href={item.href} className="hover:text-ink">
+                    {item.label}
+                  </Link>
+                ))}
+              </nav>
+
+              <div className="flex shrink-0 items-center gap-2">
+                <Link
+                  href="/login"
+                  className="inline-flex h-9 items-center whitespace-nowrap rounded-full border border-hairline px-3 text-sm text-ink-body hover:text-ink"
+                >
+                  <span className="hidden sm:inline">Sign in with Discord</span>
+                  <span className="sm:hidden">Sign in</span>
+                </Link>
+                <Link
+                  href="/submit"
+                  className="inline-flex h-9 items-center whitespace-nowrap rounded-full bg-accent px-3 text-sm font-medium text-accent-ink"
+                >
+                  Post a line
+                </Link>
+              </div>
+            </div>
+
+            <nav className="hairline-t flex items-center gap-5 py-2 text-sm text-ink-muted sm:hidden">
               {NAV.map((item) => (
                 <Link key={item.href} href={item.href} className="hover:text-ink">
                   {item.label}
                 </Link>
               ))}
             </nav>
-            <div className="ml-auto flex items-center gap-3 text-sm">
-              <Link
-                href="/login"
-                className="rounded-full border border-hairline px-3 py-1.5 text-ink-body hover:text-ink"
-              >
-                Sign in with Discord
-              </Link>
-              <Link
-                href="/submit"
-                className="rounded-full bg-accent px-3 py-1.5 font-medium text-accent-ink"
-              >
-                Post a line
-              </Link>
-            </div>
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-5xl flex-1 px-5 py-8">{children}</main>
+        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-5 sm:py-8">{children}</main>
 
         <footer className="hairline-t">
-          <div className="mx-auto flex max-w-5xl flex-col gap-1 px-5 py-6 text-xs text-ink-muted">
+          <div className="mx-auto flex max-w-5xl flex-col gap-1 px-4 py-6 text-xs text-ink-muted sm:px-5">
             <p>Game data and cover art provided by IGDB.</p>
             <p>Lorefelt is a fan archive. All dialogue belongs to its respective game and studio.</p>
           </div>
