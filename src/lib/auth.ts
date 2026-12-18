@@ -89,6 +89,7 @@ export async function getAuth(): Promise<ReturnType<typeof NextAuth>> {
       Discord({
         clientId: env.AUTH_DISCORD_ID,
         clientSecret: env.AUTH_DISCORD_SECRET,
+        issuer: "https://discord.com",
         authorization: { params: { scope: "identify" } },
       }),
     ],

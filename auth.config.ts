@@ -22,6 +22,7 @@ const authConfig = {
   pages: { signIn: "/login" },
   providers: [
     Discord({
+      issuer: "https://discord.com",
       authorization: { params: { scope: "identify" } },
     }),
   ],
