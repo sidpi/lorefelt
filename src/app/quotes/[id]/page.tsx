@@ -1,0 +1,67 @@
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { API_ROUTES, type DialogueDetail } from "@/lib/types";
+import { fetchServerApi } from "@/components/server-api";
+import { DialogueDetailView } from "@/components/DialogueDetailView";
+import { RateLimitBanner } from "@/components/RateLimitBanner";
+import { ReflectionComposer } from "@/components/ReflectionComposer";
+
+interface QuoteDetailPageProps {
+  params: Promise<{ id: string }>;
+}
+
+export const metadata: Metadata = {
+  title: "Dialogue",
+};
+
+async function QuoteDetailContent({ params }: QuoteDetailPageProps) {
+  const { id } = await params;
+  const result = await fetchServerApi<DialogueDetail>(API_ROUTES.dialogue(id));
+  const dialogue = result.data;
+
+  if (!dialogue) {
+    return (
+      <div className="space-y-6 py-8">
+        <p className="text-xs text-ink-muted">
+          <Link href="/" className="hover:text-ink">
+            Feed
+          </Link>{" "}
+          / Line
+        </p>
+        <h1 className="font-serif text-3xl text-ink">Line not available</h1>
+        <RateLimitBanner error={result.error} />
+        <p className="max-w-[52ch] text-sm text-ink-muted">
+          This quote could not be loaded right now. It may have been removed, or the data
+          service may still be starting up.
+        </p>
+        <div>
+          <Link
+            href="/"
+            className="inline-flex rounded-md border border-hairline px-4 py-2 text-xs font-medium text-ink-body hover:text-ink"
+          >
+            Return to feed
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-8">
+      <DialogueDetailView dialogue={dialogue} />
+      <ReflectionComposer
+        dialogueId={dialogue.id}
+        initialReflections={dialogue.reflections}
+      />
+    </div>
+  );
+}
+
+export default function QuoteDetailPage(props: QuoteDetailPageProps) {
+  return (
+    <Suspense fallback={<div className="py-12 text-sm text-ink-muted">Loading line…</div>}>
+      <QuoteDetailContent params={props.params} />
+    </Suspense>
+  );
+}
