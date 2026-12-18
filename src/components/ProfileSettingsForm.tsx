@@ -9,6 +9,7 @@ import {
   type UpdateAccountRequest,
 } from "@/lib/types";
 import { parseApiError } from "@/components/api-client";
+import { PendingSubmitButton } from "@/components/PendingSubmitButton";
 import { RateLimitBanner } from "@/components/RateLimitBanner";
 
 interface ProfileSettingsFormProps {
@@ -105,6 +106,8 @@ export function ProfileSettingsForm({
 
   async function handleSpoilerPreference(nextHide: boolean) {
     if (savingSpoilers || nextHide === hideSpoilers) return;
+    const previousHide = hideSpoilers;
+    setHideSpoilers(nextHide);
     setSavingSpoilers(true);
     setError(null);
     setStatusMessage(null);
@@ -117,11 +120,11 @@ export function ProfileSettingsForm({
       });
 
       if (!response.ok) {
+        setHideSpoilers(previousHide);
         setError(await parseApiError(response));
         return;
       }
 
-      setHideSpoilers(nextHide);
       setStatusMessage(
         nextHide
           ? "Late-game spoilers will stay hidden by default."
@@ -129,6 +132,7 @@ export function ProfileSettingsForm({
       );
       router.refresh();
     } catch {
+      setHideSpoilers(previousHide);
       setError({
         error: "Could not save your spoiler preference right now.",
         code: "server_error",
@@ -167,21 +171,22 @@ export function ProfileSettingsForm({
   }
 
   return (
-    <div className="divide-y divide-hairline">
-      {(error || statusMessage) ? (
-        <div className="space-y-2 pb-6">
-          <RateLimitBanner error={error} />
-          {statusMessage ? (
-            <p role="status" aria-live="polite" className="text-xs text-accent">
-              {statusMessage}
-            </p>
-          ) : null}
-        </div>
-      ) : (
-        <div aria-live="polite" className="sr-only" />
-      )}
+    <div>
+      <div aria-live="polite">
+        {(error || statusMessage) ? (
+          <div className="animate-lore-enter space-y-2 pb-6">
+            <RateLimitBanner error={error} />
+            {statusMessage ? (
+              <p role="status" className="text-xs text-accent">
+                {statusMessage}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
 
-      <section aria-labelledby="settings-identity-heading" className="py-7 first:pt-2">
+      <div className="divide-y divide-hairline">
+        <section aria-labelledby="settings-identity-heading" className="py-7 first:pt-2">
         <div className="space-y-1">
           <h2 id="settings-identity-heading" className="font-serif text-xl text-ink">
             Contributor profile
@@ -202,7 +207,7 @@ export function ProfileSettingsForm({
                   type="button"
                   disabled={savingProfile}
                   onClick={handleResetDisplayName}
-                  className="text-xs text-ink-muted underline-offset-4 transition-colors hover:text-ink hover:underline disabled:opacity-40"
+                  className="text-xs text-ink-muted underline-offset-4 transition-editorial hover:text-ink hover:underline active:scale-[0.97] disabled:opacity-40"
                 >
                   Reset to Discord name
                 </button>
@@ -217,7 +222,7 @@ export function ProfileSettingsForm({
               maxLength={MAX_DISPLAY_NAME}
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
-              className="w-full rounded-md border border-hairline bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:border-accent"
+              className="w-full rounded-md border border-hairline bg-surface px-3.5 py-2.5 text-sm text-ink transition-editorial placeholder:text-ink-muted focus:border-accent"
             />
           </div>
 
@@ -242,7 +247,7 @@ export function ProfileSettingsForm({
               value={bio}
               onChange={(e) => setBio(e.target.value)}
               placeholder="A brief note about the worlds or writing you return to."
-              className="w-full resize-none rounded-md border border-hairline bg-surface px-3.5 py-2.5 text-sm leading-relaxed text-ink placeholder:text-ink-muted focus:border-accent"
+              className="w-full resize-none rounded-md border border-hairline bg-surface px-3.5 py-2.5 text-sm leading-relaxed text-ink transition-editorial placeholder:text-ink-muted focus:border-accent"
             />
           </div>
 
@@ -250,7 +255,7 @@ export function ProfileSettingsForm({
             <button
               type="submit"
               disabled={savingProfile || trimmedName.length < 2 || bio.length > MAX_BIO}
-              className="inline-flex h-9 items-center rounded-md bg-accent px-4 text-sm font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:opacity-40"
+              className="inline-flex h-9 items-center rounded-md bg-accent px-4 text-sm font-semibold text-accent-ink transition-editorial hover:opacity-90 active:scale-[0.97] disabled:opacity-40"
             >
               {savingProfile ? "Saving…" : "Save changes"}
             </button>
@@ -271,12 +276,13 @@ export function ProfileSettingsForm({
           </div>
 
           <form action={refreshAction} className="shrink-0">
-            <button
+            <PendingSubmitButton
               type="submit"
-              className="inline-flex h-9 items-center whitespace-nowrap rounded-md border border-hairline px-3.5 text-xs font-medium text-ink-body transition-colors hover:bg-surface hover:text-ink"
+              pendingText="Refreshing…"
+              className="inline-flex h-9 items-center whitespace-nowrap rounded-md border border-hairline px-3.5 text-xs font-medium text-ink-body hover:bg-surface hover:text-ink"
             >
               Refresh Discord name &amp; avatar
-            </button>
+            </PendingSubmitButton>
           </form>
         </div>
       </section>
@@ -302,9 +308,9 @@ export function ProfileSettingsForm({
               disabled={savingSpoilers}
               aria-pressed={hideSpoilers}
               onClick={() => handleSpoilerPreference(true)}
-              className={`px-3 py-2 text-xs transition-colors disabled:opacity-50 ${
+              className={`px-3 py-2 text-xs font-medium transition-editorial active:scale-[0.98] ${
                 hideSpoilers
-                  ? "bg-surface-raised font-medium text-ink"
+                  ? "bg-surface-raised text-ink"
                   : "text-ink-muted hover:text-ink"
               }`}
             >
@@ -315,9 +321,9 @@ export function ProfileSettingsForm({
               disabled={savingSpoilers}
               aria-pressed={!hideSpoilers}
               onClick={() => handleSpoilerPreference(false)}
-              className={`px-3 py-2 text-xs transition-colors disabled:opacity-50 ${
+              className={`px-3 py-2 text-xs font-medium transition-editorial active:scale-[0.98] ${
                 !hideSpoilers
-                  ? "bg-surface-raised font-medium text-ink"
+                  ? "bg-surface-raised text-ink"
                   : "text-ink-muted hover:text-ink"
               }`}
             >
@@ -343,7 +349,7 @@ export function ProfileSettingsForm({
             <a
               href={API_ROUTES.accountExport}
               download
-              className="inline-flex h-9 items-center rounded-md border border-hairline px-3.5 text-xs font-medium text-ink-body transition-colors hover:bg-surface hover:text-ink"
+              className="inline-flex h-9 items-center rounded-md border border-hairline px-3.5 text-xs font-medium text-ink-body transition-editorial hover:bg-surface hover:text-ink active:scale-[0.97]"
             >
               Export archive (.json)
             </a>
@@ -352,7 +358,7 @@ export function ProfileSettingsForm({
               <button
                 type="button"
                 onClick={() => setConfirmingDelete(true)}
-                className="inline-flex h-9 items-center rounded-md border border-danger/40 px-3.5 text-xs font-medium text-danger transition-colors hover:bg-surface"
+                className="inline-flex h-9 items-center rounded-md border border-danger/40 px-3.5 text-xs font-medium text-danger transition-editorial hover:bg-surface active:scale-[0.97]"
               >
                 Delete account
               </button>
@@ -360,7 +366,7 @@ export function ProfileSettingsForm({
           </div>
 
           {confirmingDelete ? (
-            <div className="max-w-[540px] space-y-3 rounded-md border border-danger/40 bg-surface p-4">
+            <div className="animate-lore-enter max-w-[540px] space-y-3 rounded-md border border-danger/40 bg-surface p-4">
               <p className="text-xs leading-relaxed text-ink-body">
                 This permanently removes your account, shared quotes, reflections, votes, and
                 bookmarks. This action cannot be undone.
@@ -370,7 +376,7 @@ export function ProfileSettingsForm({
                   type="button"
                   disabled={deleting}
                   onClick={handleDeleteAccount}
-                  className="inline-flex h-9 items-center rounded-md border border-danger bg-surface-raised px-3.5 text-xs font-semibold text-danger transition-colors hover:opacity-90 disabled:opacity-40"
+                  className="inline-flex h-9 items-center rounded-md border border-danger bg-surface-raised px-3.5 text-xs font-semibold text-danger transition-editorial hover:opacity-90 active:scale-[0.97] disabled:opacity-40"
                 >
                   {deleting ? "Deleting…" : "Confirm permanent deletion"}
                 </button>
@@ -378,7 +384,7 @@ export function ProfileSettingsForm({
                   type="button"
                   disabled={deleting}
                   onClick={() => setConfirmingDelete(false)}
-                  className="inline-flex h-9 items-center rounded-md border border-hairline px-3 text-xs font-medium text-ink-muted transition-colors hover:text-ink disabled:opacity-40"
+                  className="inline-flex h-9 items-center rounded-md border border-hairline px-3 text-xs font-medium text-ink-muted transition-editorial hover:text-ink active:scale-[0.97] disabled:opacity-40"
                 >
                   Cancel
                 </button>
@@ -387,6 +393,7 @@ export function ProfileSettingsForm({
           ) : null}
         </div>
       </section>
+      </div>
     </div>
   );
 }

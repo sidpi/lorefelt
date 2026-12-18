@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { GuestLoginForm } from "@/components/GuestLoginForm";
+import { PendingSubmitButton } from "@/components/PendingSubmitButton";
 import { resolveServerActor } from "@/lib/session";
 import { signInWithDiscord, signOutAction } from "./actions";
 
@@ -63,23 +64,24 @@ async function LoginContent() {
           <div className="flex shrink-0 flex-wrap items-center gap-2.5">
             <Link
               href="/profile"
-              className="inline-flex h-9 items-center rounded-md border border-hairline px-3.5 text-sm font-medium text-ink-body transition-colors hover:bg-surface-raised hover:text-ink"
+              className="inline-flex h-9 items-center rounded-md border border-hairline px-3.5 text-sm font-medium text-ink-body transition-editorial hover:bg-surface-raised hover:text-ink active:scale-[0.98]"
             >
               Profile
             </Link>
             <Link
               href="/submit"
-              className="inline-flex h-9 items-center rounded-md bg-accent px-4 text-sm font-semibold text-accent-ink transition-opacity hover:opacity-90"
+              className="inline-flex h-9 items-center rounded-md bg-accent px-4 text-sm font-semibold text-accent-ink transition-editorial hover:opacity-90 active:scale-[0.98]"
             >
               Post a line
             </Link>
             <form action={signOutAction}>
-              <button
+              <PendingSubmitButton
                 type="submit"
-                className="inline-flex h-9 items-center rounded-md border border-hairline px-3.5 text-sm font-medium text-ink-muted transition-colors hover:bg-surface-raised hover:text-ink"
+                pendingText="Signing out…"
+                className="inline-flex h-9 items-center rounded-md border border-hairline px-3.5 text-sm font-medium text-ink-muted hover:bg-surface-raised hover:text-ink"
               >
                 Sign out
-              </button>
+              </PendingSubmitButton>
             </form>
           </div>
         </section>
@@ -116,17 +118,18 @@ async function LoginContent() {
           <div className="flex shrink-0 flex-wrap items-center gap-2.5">
             <Link
               href="/profile"
-              className="inline-flex h-9 items-center rounded-md border border-hairline px-3.5 text-xs font-medium text-ink-body transition-colors hover:bg-surface-raised hover:text-ink"
+              className="inline-flex h-9 items-center rounded-md border border-hairline px-3.5 text-xs font-medium text-ink-body transition-editorial hover:bg-surface-raised hover:text-ink active:scale-[0.98]"
             >
               View profile
             </Link>
             <form action={signOutAction}>
-              <button
+              <PendingSubmitButton
                 type="submit"
-                className="inline-flex h-9 items-center rounded-md border border-hairline px-3.5 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-raised hover:text-ink"
+                pendingText="Signing out…"
+                className="inline-flex h-9 items-center rounded-md border border-hairline px-3.5 text-xs font-medium text-ink-muted hover:bg-surface-raised hover:text-ink"
               >
                 End guest pass
-              </button>
+              </PendingSubmitButton>
             </form>
           </div>
         </section>
@@ -148,12 +151,13 @@ async function LoginContent() {
 
           <div className="pt-2">
             <form action={signInWithDiscord}>
-              <button
+              <PendingSubmitButton
                 type="submit"
-                className="inline-flex items-center gap-2.5 rounded-md bg-accent px-5 py-3 text-sm font-semibold text-accent-ink transition-opacity hover:opacity-90"
+                pendingText="Connecting…"
+                className="inline-flex items-center gap-2.5 rounded-md bg-accent px-5 py-3 text-sm font-semibold text-accent-ink hover:opacity-90"
               >
                 Continue with Discord
-              </button>
+              </PendingSubmitButton>
             </form>
           </div>
         </section>

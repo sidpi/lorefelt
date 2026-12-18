@@ -10,10 +10,17 @@ import {
   listAuthorReflections,
   listBookmarkedDialoguesPaged,
 } from "@/lib/api";
-import { resolveServerActor, resolveSpoilerDefault } from "@/lib/session";
+import { resolveServerActor, resolveSpoilerDefault, type ServerActor } from "@/lib/session";
 import { DialogueRow } from "@/components/DialogueRow";
+import { PendingSubmitButton } from "@/components/PendingSubmitButton";
 import { ProfileSettingsForm } from "@/components/ProfileSettingsForm";
+import { ProfileTabs } from "@/components/ProfileTabs";
 import { RelativeDate } from "@/components/RelativeDate";
+import {
+  RouteTransitionProvider,
+  TransitionLink,
+  TransitionStreamShell,
+} from "@/components/RouteTransitionContext";
 import { formatCurlyQuote } from "@/components/api-client";
 import { refreshDiscordProfileAction, signOutAction } from "@/app/login/actions";
 
@@ -55,17 +62,18 @@ function tabHref(tab: ProfileTab, page = 1): string {
   return `/profile?${params.toString()}`;
 }
 
-async function ProfileContent({ searchParams }: ProfilePageProps) {
-  const [actor, spoilers] = await Promise.all([
-    resolveServerActor(),
+async function ProfileContent({
+  actor,
+  searchParams,
+}: {
+  actor: ServerActor;
+  searchParams: ProfilePageProps["searchParams"];
+}) {
+  const [spoilers, resolved] = await Promise.all([
     resolveSpoilerDefault(),
+    searchParams,
   ]);
 
-  if (!actor) {
-    redirect("/login");
-  }
-
-  const resolved = await searchParams;
   const isDiscord = actor.tier === "discord";
   const activeTab = normalizeTab(firstParam(resolved.tab), isDiscord);
   const page = normalizePage(firstParam(resolved.page));
@@ -104,8 +112,9 @@ async function ProfileContent({ searchParams }: ProfilePageProps) {
       ];
 
   return (
-    <div className="mx-auto max-w-[820px] space-y-8 py-2">
-      <header className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+    <RouteTransitionProvider>
+      <div className="mx-auto max-w-[820px] space-y-8 py-2">
+        <header className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-center gap-4">
           {isDiscord && actor.avatarUrl ? (
             <img
@@ -136,7 +145,7 @@ async function ProfileContent({ searchParams }: ProfilePageProps) {
                     <>
                       <Link
                         href={`/u/${encodeURIComponent(actor.username)}`}
-                        className="text-ink-body hover:text-ink hover:underline"
+                        className="text-ink-body transition-editorial hover:text-ink hover:underline"
                       >
                         @{actor.username}
                       </Link>
@@ -148,7 +157,7 @@ async function ProfileContent({ searchParams }: ProfilePageProps) {
               ) : actor.expiresAt ? (
                 <>
                   Guest pass · expires <RelativeDate iso={actor.expiresAt} /> —{" "}
-                  <Link href="/login" className="text-ink-body hover:text-ink hover:underline">
+                  <Link href="/login" className="text-ink-body transition-editorial hover:text-ink hover:underline">
                     connect Discord
                   </Link>{" "}
                   to keep your lines
@@ -176,52 +185,39 @@ async function ProfileContent({ searchParams }: ProfilePageProps) {
         <div className="flex shrink-0 flex-wrap items-center gap-2.5">
           <Link
             href="/submit"
-            className="inline-flex h-9 items-center whitespace-nowrap rounded-md bg-accent px-4 text-sm font-semibold text-accent-ink transition-opacity hover:opacity-90"
+            className="inline-flex h-9 items-center whitespace-nowrap rounded-md bg-accent px-4 text-sm font-semibold text-accent-ink transition-editorial hover:opacity-90 active:scale-[0.97]"
           >
             Post a line
           </Link>
           <form action={signOutAction}>
-            <button
+            <PendingSubmitButton
               type="submit"
-              className="inline-flex h-9 items-center whitespace-nowrap rounded-md border border-hairline px-3.5 text-sm font-medium text-ink-body transition-colors hover:bg-surface hover:text-ink"
+              pendingText="Signing out…"
+              className="inline-flex h-9 items-center whitespace-nowrap rounded-md border border-hairline px-3.5 text-sm font-medium text-ink-body hover:bg-surface hover:text-ink"
             >
               Sign out
-            </button>
+            </PendingSubmitButton>
           </form>
         </div>
       </header>
 
-      <div className="hairline-b flex flex-wrap items-center justify-between gap-4">
-        <nav aria-label="Profile sections" className="flex flex-wrap items-center gap-6">
-          {tabs.map((tab) => {
-            const isActive = activeTab === tab.id;
-            return (
-              <Link
-                key={tab.id}
-                href={tabHref(tab.id)}
-                aria-current={isActive ? "page" : undefined}
-                className={`relative pb-3 text-sm transition-colors ${
-                  isActive ? "font-semibold text-ink" : "text-ink-muted hover:text-ink"
-                }`}
-              >
-                {tab.label}
-                {isActive ? (
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-x-0 -bottom-[1px] h-[2px] bg-accent"
-                  />
-                ) : null}
-              </Link>
-            );
-          })}
-        </nav>
+      <div className="hairline-b flex flex-wrap items-end justify-between gap-4">
+        <ProfileTabs
+          tabs={tabs.map((tab) => ({ ...tab, href: tabHref(tab.id) }))}
+          activeTab={activeTab}
+        />
 
         {!isDiscord ? (
-          <Link href="/login" className="pb-3 text-xs text-ink-muted hover:text-ink">
+          <Link
+            href="/login"
+            className="pb-3 text-xs text-ink-muted transition-editorial hover:text-ink"
+          >
             Connect Discord to save bookmarks
           </Link>
         ) : null}
       </div>
+
+      <TransitionStreamShell transitionKey={`${activeTab}:${page}`}>
 
       {activeTab === "settings" && isDiscord ? (
         <section aria-label="Account settings">
@@ -252,7 +248,7 @@ async function ProfileContent({ searchParams }: ProfilePageProps) {
               <div className="mt-5">
                 <Link
                   href="/"
-                  className="inline-flex rounded-md border border-hairline px-4 py-2 text-xs font-medium text-ink-body transition-colors hover:bg-surface hover:text-ink"
+                  className="inline-flex rounded-md border border-hairline px-4 py-2 text-xs font-medium text-ink-body transition-editorial hover:bg-surface hover:text-ink active:scale-[0.97]"
                 >
                   Browse feed
                 </Link>
@@ -306,20 +302,20 @@ async function ProfileContent({ searchParams }: ProfilePageProps) {
           {reflectionsPage.hasMore || page > 1 ? (
             <div className="flex flex-wrap items-center gap-3 pt-6">
               {page > 1 ? (
-                <Link
+                <TransitionLink
                   href={tabHref("reflections", page - 1)}
-                  className="inline-flex rounded-md border border-hairline px-4 py-2 text-sm font-medium text-ink-body transition-colors hover:bg-surface hover:text-ink"
+                  className="inline-flex rounded-md border border-hairline px-4 py-2 text-sm font-medium text-ink-body transition-editorial hover:bg-surface hover:text-ink active:scale-[0.97]"
                 >
                   Previous
-                </Link>
+                </TransitionLink>
               ) : null}
               {reflectionsPage.hasMore ? (
-                <Link
+                <TransitionLink
                   href={tabHref("reflections", page + 1)}
-                  className="inline-flex rounded-md border border-hairline px-4 py-2 text-sm font-medium text-ink-body transition-colors hover:bg-surface hover:text-ink"
+                  className="inline-flex rounded-md border border-hairline px-4 py-2 text-sm font-medium text-ink-body transition-editorial hover:bg-surface hover:text-ink active:scale-[0.97]"
                 >
                   Load more
-                </Link>
+                </TransitionLink>
               ) : null}
             </div>
           ) : null}
@@ -341,7 +337,7 @@ async function ProfileContent({ searchParams }: ProfilePageProps) {
               <div className="mt-5">
                 <Link
                   href={activeTab === "saved" ? "/" : "/submit"}
-                  className="inline-flex rounded-md border border-hairline px-4 py-2 text-xs font-medium text-ink-body transition-colors hover:bg-surface hover:text-ink"
+                  className="inline-flex rounded-md border border-hairline px-4 py-2 text-xs font-medium text-ink-body transition-editorial hover:bg-surface hover:text-ink active:scale-[0.97]"
                 >
                   {activeTab === "saved" ? "Browse feed" : "Post a line"}
                 </Link>
@@ -362,33 +358,41 @@ async function ProfileContent({ searchParams }: ProfilePageProps) {
           {dialoguesPage.hasMore || page > 1 ? (
             <div className="flex flex-wrap items-center gap-3 pt-6">
               {page > 1 ? (
-                <Link
+                <TransitionLink
                   href={tabHref(activeTab, page - 1)}
-                  className="inline-flex rounded-md border border-hairline px-4 py-2 text-sm font-medium text-ink-body transition-colors hover:bg-surface hover:text-ink"
+                  className="inline-flex rounded-md border border-hairline px-4 py-2 text-sm font-medium text-ink-body transition-editorial hover:bg-surface hover:text-ink active:scale-[0.97]"
                 >
                   Previous
-                </Link>
+                </TransitionLink>
               ) : null}
               {dialoguesPage.hasMore ? (
-                <Link
+                <TransitionLink
                   href={tabHref(activeTab, page + 1)}
-                  className="inline-flex rounded-md border border-hairline px-4 py-2 text-sm font-medium text-ink-body transition-colors hover:bg-surface hover:text-ink"
+                  className="inline-flex rounded-md border border-hairline px-4 py-2 text-sm font-medium text-ink-body transition-editorial hover:bg-surface hover:text-ink active:scale-[0.97]"
                 >
                   Load more
-                </Link>
+                </TransitionLink>
               ) : null}
             </div>
           ) : null}
         </section>
       ) : null}
-    </div>
+      </TransitionStreamShell>
+      </div>
+    </RouteTransitionProvider>
   );
 }
 
-export default function ProfilePage(props: ProfilePageProps) {
+export default async function ProfilePage(props: ProfilePageProps) {
+  const actor = await resolveServerActor();
+
+  if (!actor) {
+    redirect("/login");
+  }
+
   return (
-    <Suspense fallback={<div className="py-12 text-sm text-ink-muted">Loading profile…</div>}>
-      <ProfileContent searchParams={props.searchParams} />
+    <Suspense fallback={<div className="mx-auto max-w-[820px] py-12" aria-hidden="true" />}>
+      <ProfileContent actor={actor} searchParams={props.searchParams} />
     </Suspense>
   );
 }

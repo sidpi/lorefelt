@@ -4,6 +4,11 @@ import Link from "next/link";
 import { getDb, getPublicProfileByHandle } from "@/lib/api";
 import { resolveServerActor, resolveSpoilerDefault } from "@/lib/session";
 import { DialogueRow } from "@/components/DialogueRow";
+import {
+  RouteTransitionProvider,
+  TransitionLink,
+  TransitionStreamShell,
+} from "@/components/RouteTransitionContext";
 
 export const dynamic = "force-dynamic";
 
@@ -73,7 +78,7 @@ async function PublicProfileContent({ params, searchParams }: PublicProfilePageP
         <div>
           <Link
             href="/"
-            className="inline-flex rounded-md border border-hairline px-4 py-2 text-xs font-medium text-ink-body transition-colors hover:bg-surface hover:text-ink"
+            className="inline-flex rounded-md border border-hairline px-4 py-2 text-xs font-medium text-ink-body transition-editorial hover:bg-surface hover:text-ink active:scale-[0.97]"
           >
             Back to feed
           </Link>
@@ -87,8 +92,9 @@ async function PublicProfileContent({ params, searchParams }: PublicProfilePageP
   const baseHref = `/u/${encodeURIComponent(user.username)}`;
 
   return (
-    <div className="mx-auto max-w-[820px] space-y-8 py-2">
-      <header className="hairline-b pb-7">
+    <RouteTransitionProvider>
+      <div className="mx-auto max-w-[820px] space-y-8 py-2">
+        <header className="hairline-b pb-7">
         <div className="flex min-w-0 items-start gap-4">
           {user.avatarUrl ? (
             <img
@@ -127,56 +133,59 @@ async function PublicProfileContent({ params, searchParams }: PublicProfilePageP
         </div>
       </header>
 
-      <section aria-label={`Lines shared by ${user.displayName}`}>
-        {items.length === 0 ? (
-          <div className="hairline-b py-12">
-            <p className="font-serif text-xl text-ink">No shared lines yet.</p>
-            <p className="mt-2 max-w-[52ch] text-sm text-ink-muted">
-              This contributor has not published any quotes yet.
-            </p>
-            <div className="mt-5">
-              <Link
-                href="/"
-                className="inline-flex rounded-md border border-hairline px-4 py-2 text-xs font-medium text-ink-body transition-colors hover:bg-surface hover:text-ink"
-              >
-                Browse feed
-              </Link>
+      <TransitionStreamShell transitionKey={String(page)}>
+        <section aria-label={`Lines shared by ${user.displayName}`}>
+          {items.length === 0 ? (
+            <div className="hairline-b py-12">
+              <p className="font-serif text-xl text-ink">No shared lines yet.</p>
+              <p className="mt-2 max-w-[52ch] text-sm text-ink-muted">
+                This contributor has not published any quotes yet.
+              </p>
+              <div className="mt-5">
+                <Link
+                  href="/"
+                  className="inline-flex rounded-md border border-hairline px-4 py-2 text-xs font-medium text-ink-body transition-editorial hover:bg-surface hover:text-ink active:scale-[0.97]"
+                >
+                  Browse feed
+                </Link>
+              </div>
             </div>
-          </div>
-        ) : (
-          <div>
-            {items.map((dialogue) => (
-              <DialogueRow
-                key={dialogue.id}
-                dialogue={dialogue}
-                defaultRevealSpoilers={spoilers === "show"}
-              />
-            ))}
-          </div>
-        )}
+          ) : (
+            <div>
+              {items.map((dialogue) => (
+                <DialogueRow
+                  key={dialogue.id}
+                  dialogue={dialogue}
+                  defaultRevealSpoilers={spoilers === "show"}
+                />
+              ))}
+            </div>
+          )}
 
-        {hasMore || page > 1 ? (
-          <div className="flex flex-wrap items-center gap-3 pt-6">
-            {page > 1 ? (
-              <Link
-                href={page - 1 > 1 ? `${baseHref}?page=${page - 1}` : baseHref}
-                className="inline-flex rounded-md border border-hairline px-4 py-2 text-sm font-medium text-ink-body transition-colors hover:bg-surface hover:text-ink"
-              >
-                Previous
-              </Link>
-            ) : null}
-            {hasMore ? (
-              <Link
-                href={`${baseHref}?page=${page + 1}`}
-                className="inline-flex rounded-md border border-hairline px-4 py-2 text-sm font-medium text-ink-body transition-colors hover:bg-surface hover:text-ink"
-              >
-                Load more
-              </Link>
-            ) : null}
-          </div>
-        ) : null}
-      </section>
-    </div>
+          {hasMore || page > 1 ? (
+            <div className="flex flex-wrap items-center gap-3 pt-6">
+              {page > 1 ? (
+                <TransitionLink
+                  href={page - 1 > 1 ? `${baseHref}?page=${page - 1}` : baseHref}
+                  className="inline-flex rounded-md border border-hairline px-4 py-2 text-sm font-medium text-ink-body transition-editorial hover:bg-surface hover:text-ink active:scale-[0.97]"
+                >
+                  Previous
+                </TransitionLink>
+              ) : null}
+              {hasMore ? (
+                <TransitionLink
+                  href={`${baseHref}?page=${page + 1}`}
+                  className="inline-flex rounded-md border border-hairline px-4 py-2 text-sm font-medium text-ink-body transition-editorial hover:bg-surface hover:text-ink active:scale-[0.97]"
+                >
+                  Load more
+                </TransitionLink>
+              ) : null}
+            </div>
+          ) : null}
+        </section>
+      </TransitionStreamShell>
+      </div>
+    </RouteTransitionProvider>
   );
 }
 

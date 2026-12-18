@@ -76,7 +76,7 @@ export function GuestLoginForm() {
           value={displayName}
           onChange={(e) => setDisplayName(e.target.value)}
           placeholder="e.g. wandering_scribe"
-          className="w-full rounded-md border border-hairline bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:border-accent"
+          className="w-full rounded-md border border-hairline bg-surface px-3.5 py-2.5 text-sm text-ink transition-editorial placeholder:text-ink-muted focus:border-accent"
         />
       </div>
 
@@ -117,7 +117,7 @@ export function GuestLoginForm() {
       <RateLimitBanner error={error} />
 
       {confirmedName ? (
-        <p role="status" aria-live="polite" className="text-xs text-accent">
+        <p role="status" aria-live="polite" className="animate-lore-fade text-xs text-accent">
           Guest pass active for {confirmedName}. Redirecting…
         </p>
       ) : null}
@@ -126,7 +126,7 @@ export function GuestLoginForm() {
         <button
           type="submit"
           disabled={submitting || !displayName.trim()}
-          className="rounded-md border border-hairline px-4 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-surface-raised disabled:opacity-40"
+          className="rounded-md border border-hairline px-4 py-2.5 text-sm font-medium text-ink transition-editorial hover:bg-surface-raised active:scale-[0.98] disabled:opacity-40"
         >
           {submitting ? "Starting pass…" : "Enter as guest"}
         </button>

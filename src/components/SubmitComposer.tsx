@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   API_ROUTES,
@@ -16,6 +16,7 @@ import {
 import { formatCurlyQuote, parseApiError } from "@/components/api-client";
 import { GameCover } from "@/components/GameCover";
 import { RateLimitBanner } from "@/components/RateLimitBanner";
+import { SlidingUnderline } from "@/components/SlidingUnderline";
 
 interface SubmitComposerProps {
   initialGame?: GameSummary | null;
@@ -43,6 +44,7 @@ function normalizeTagSlug(raw: string): string {
 
 export function SubmitComposer({ initialGame = null }: SubmitComposerProps) {
   const router = useRouter();
+  const stepNavRef = useRef<HTMLElement>(null);
   const [step, setStep] = useState<1 | 2 | 3>(initialGame ? 2 : 1);
 
   const [selectedGame, setSelectedGame] = useState<GameSummary | null>(initialGame);
@@ -88,8 +90,6 @@ export function SubmitComposer({ initialGame = null }: SubmitComposerProps) {
   useEffect(() => {
     const trimmed = searchQuery.trim();
     if (trimmed.length < 2) {
-      setSearchResults([]);
-      setSearchError(null);
       return;
     }
 
@@ -196,7 +196,11 @@ export function SubmitComposer({ initialGame = null }: SubmitComposerProps) {
 
   return (
     <div className="space-y-8">
-      <nav aria-label="Submission steps" className="flex flex-wrap items-center gap-6 hairline-b pb-3 text-sm">
+      <nav
+        ref={stepNavRef}
+        aria-label="Submission steps"
+        className="relative flex items-center gap-5 sm:gap-6 hairline-b text-sm"
+      >
         {[
           { num: 1 as const, label: "1. Choose game" },
           { num: 2 as const, label: "2. Write the line" },
@@ -208,23 +212,23 @@ export function SubmitComposer({ initialGame = null }: SubmitComposerProps) {
             <button
               key={item.num}
               type="button"
+              data-tab-key={String(item.num)}
+              aria-current={active ? "step" : undefined}
               disabled={!reachable}
               onClick={() => reachable && setStep(item.num)}
-              className={`relative pb-2 transition-colors disabled:opacity-40 ${
-                active ? "font-semibold text-ink" : "text-ink-muted hover:text-ink"
+              className={`relative whitespace-nowrap pb-3 font-medium transition-editorial active:scale-[0.97] disabled:opacity-40 ${
+                active ? "text-ink" : "text-ink-muted hover:text-ink"
               }`}
             >
               {item.label}
-              {active ? (
-                <span aria-hidden="true" className="absolute inset-x-0 -bottom-[1px] h-[2px] bg-accent" />
-              ) : null}
             </button>
           );
         })}
+        <SlidingUnderline containerRef={stepNavRef} activeKey={String(step)} />
       </nav>
 
       {step === 1 ? (
-        <section aria-label="Choose a game" className="space-y-4">
+        <section key={step} aria-label="Choose a game" className="animate-lore-enter space-y-4">
           <div className="space-y-2">
             <label htmlFor="game-search" className="block text-[13px] font-medium text-ink">
               Search for a game
@@ -233,9 +237,17 @@ export function SubmitComposer({ initialGame = null }: SubmitComposerProps) {
               id="game-search"
               type="search"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                const next = e.target.value;
+                setSearchQuery(next);
+                if (next.trim().length < 2) {
+                  setSearchResults([]);
+                  setSearchError(null);
+                  setSearching(false);
+                }
+              }}
               placeholder="Type a title, e.g. Disco Elysium"
-              className="w-full rounded-md border border-hairline bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:border-accent"
+              className="w-full rounded-md border border-hairline bg-surface px-3.5 py-2.5 text-sm text-ink transition-editorial placeholder:text-ink-muted focus:border-accent"
             />
             <p className="text-xs text-ink-muted">
               Enter at least two characters to search the game catalog.
@@ -245,7 +257,7 @@ export function SubmitComposer({ initialGame = null }: SubmitComposerProps) {
           <RateLimitBanner error={searchError} />
 
           {searching ? (
-            <p className="text-sm text-ink-muted">Searching games…</p>
+            <p className="animate-lore-fade text-sm text-ink-muted">Searching games…</p>
           ) : null}
 
           {!searching && searchQuery.trim().length >= 2 && searchResults.length === 0 && !searchError ? (
@@ -264,7 +276,7 @@ export function SubmitComposer({ initialGame = null }: SubmitComposerProps) {
                       setSelectedGame(game);
                       setStep(2);
                     }}
-                    className="flex w-full items-center gap-3.5 px-3.5 py-2.5 text-left transition-colors hover:bg-surface-raised"
+                    className="flex w-full items-center gap-3.5 px-3.5 py-2.5 text-left transition-editorial hover:bg-surface-raised active:scale-[0.97]"
                   >
                     <GameCover
                       coverImageId={game.coverImageId}
@@ -289,7 +301,7 @@ export function SubmitComposer({ initialGame = null }: SubmitComposerProps) {
       ) : null}
 
       {step >= 2 && selectedGame ? (
-        <div className="space-y-2">
+        <div className="animate-lore-enter space-y-2">
           <p className="text-[13px] font-medium text-ink">Game</p>
           <div className="flex items-center justify-between gap-4 rounded-md border border-hairline bg-surface px-3.5 py-2.5">
             <div className="flex items-center gap-3.5 min-w-0">
@@ -309,7 +321,7 @@ export function SubmitComposer({ initialGame = null }: SubmitComposerProps) {
             <button
               type="button"
               onClick={() => setStep(1)}
-              className="shrink-0 text-xs font-medium text-accent hover:underline"
+              className="shrink-0 text-xs font-medium text-accent transition-editorial hover:underline active:scale-[0.97]"
             >
               Change game
             </button>
@@ -318,7 +330,7 @@ export function SubmitComposer({ initialGame = null }: SubmitComposerProps) {
       ) : null}
 
       {step === 2 && selectedGame ? (
-        <section aria-label="Write the line" className="space-y-6">
+        <section key={step} aria-label="Write the line" className="animate-lore-enter space-y-6">
           <div className="space-y-2">
             <div className="flex items-baseline justify-between gap-4">
               <label htmlFor="quote-text" className="text-[13px] font-medium text-ink">
@@ -339,7 +351,7 @@ export function SubmitComposer({ initialGame = null }: SubmitComposerProps) {
               onChange={(e) => setQuoteText(e.target.value)}
               maxLength={MAX_QUOTE_LENGTH + 50}
               placeholder="Enter the exact quote…"
-              className="w-full rounded-md border border-hairline bg-surface px-3.5 py-3 font-serif text-xl leading-relaxed text-ink placeholder:text-ink-muted focus:border-accent"
+              className="w-full rounded-md border border-hairline bg-surface px-3.5 py-3 font-serif text-xl leading-relaxed text-ink transition-editorial placeholder:text-ink-muted focus:border-accent"
             />
           </div>
 
@@ -354,7 +366,7 @@ export function SubmitComposer({ initialGame = null }: SubmitComposerProps) {
                 value={characterName}
                 onChange={(e) => setCharacterName(e.target.value)}
                 placeholder="e.g. Kim Kitsuragi"
-                className="w-full rounded-md border border-hairline bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:border-accent"
+                className="w-full rounded-md border border-hairline bg-surface px-3.5 py-2.5 text-sm text-ink transition-editorial placeholder:text-ink-muted focus:border-accent"
               />
             </div>
 
@@ -368,7 +380,7 @@ export function SubmitComposer({ initialGame = null }: SubmitComposerProps) {
                 value={contextNote}
                 onChange={(e) => setContextNote(e.target.value)}
                 placeholder="e.g. Whirling-in-Rags, Day 3"
-                className="w-full rounded-md border border-hairline bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:border-accent"
+                className="w-full rounded-md border border-hairline bg-surface px-3.5 py-2.5 text-sm text-ink transition-editorial placeholder:text-ink-muted focus:border-accent"
               />
             </div>
           </div>
@@ -405,7 +417,7 @@ export function SubmitComposer({ initialGame = null }: SubmitComposerProps) {
               onChange={(e) => setReflection(e.target.value)}
               maxLength={MAX_REFLECTION_LENGTH + 50}
               placeholder="Write how it felt in the moment, what was happening in the story, or why you still think about it…"
-              className="w-full rounded-md border border-hairline bg-surface px-3.5 py-3 text-sm leading-relaxed text-ink placeholder:text-ink-muted focus:border-accent"
+              className="w-full rounded-md border border-hairline bg-surface px-3.5 py-3 text-sm leading-relaxed text-ink transition-editorial placeholder:text-ink-muted focus:border-accent"
             />
           </div>
 
@@ -430,7 +442,7 @@ export function SubmitComposer({ initialGame = null }: SubmitComposerProps) {
                     disabled={disabled}
                     aria-pressed={selected}
                     onClick={() => toggleTag(slug)}
-                    className={`transition-colors disabled:opacity-40 ${
+                    className={`transition-editorial active:scale-[0.97] disabled:opacity-40 ${
                       selected ? "font-medium text-accent" : "text-ink-muted hover:text-ink"
                     }`}
                   >
@@ -454,13 +466,13 @@ export function SubmitComposer({ initialGame = null }: SubmitComposerProps) {
                   }
                 }}
                 placeholder="Add a custom tag, e.g. quiet-victory"
-                className="w-64 rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs text-ink placeholder:text-ink-muted focus:border-accent"
+                className="w-64 rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs text-ink transition-editorial placeholder:text-ink-muted focus:border-accent"
               />
               <button
                 type="button"
                 disabled={tagSlugs.length >= MAX_TAGS || !normalizeTagSlug(customTagInput)}
                 onClick={addCustomTag}
-                className="rounded-md border border-hairline px-3 py-1.5 text-xs text-ink-body hover:text-ink disabled:opacity-40"
+                className="rounded-md border border-hairline px-3 py-1.5 text-xs text-ink-body transition-editorial hover:text-ink active:scale-[0.97] disabled:opacity-40"
               >
                 Add tag
               </button>
@@ -471,7 +483,7 @@ export function SubmitComposer({ initialGame = null }: SubmitComposerProps) {
             <button
               type="button"
               onClick={() => router.back()}
-              className="rounded-md border border-hairline px-4 py-2 text-[13px] font-medium text-ink-body hover:text-ink"
+              className="rounded-md border border-hairline px-4 py-2 text-[13px] font-medium text-ink-body transition-editorial hover:text-ink active:scale-[0.97]"
             >
               Cancel
             </button>
@@ -479,7 +491,7 @@ export function SubmitComposer({ initialGame = null }: SubmitComposerProps) {
               type="button"
               disabled={!canProceedToConfirm}
               onClick={() => setStep(3)}
-              className="rounded-md bg-accent px-5 py-2 text-[13px] font-semibold text-accent-ink disabled:opacity-40"
+              className="rounded-md bg-accent px-5 py-2 text-[13px] font-semibold text-accent-ink transition-editorial hover:opacity-90 active:scale-[0.97] disabled:opacity-40"
             >
               Review line
             </button>
@@ -488,7 +500,7 @@ export function SubmitComposer({ initialGame = null }: SubmitComposerProps) {
       ) : null}
 
       {step === 3 && selectedGame ? (
-        <section aria-label="Confirm and publish" className="space-y-6">
+        <section key={step} aria-label="Confirm and publish" className="animate-lore-enter space-y-6">
           <div className="space-y-3 hairline-b pb-6">
             <p className="text-xs text-ink-muted">
               Preview · {selectedGame.name}
@@ -521,7 +533,7 @@ export function SubmitComposer({ initialGame = null }: SubmitComposerProps) {
             <button
               type="button"
               onClick={() => setStep(2)}
-              className="rounded-md border border-hairline px-4 py-2 text-[13px] font-medium text-ink-body hover:text-ink"
+              className="rounded-md border border-hairline px-4 py-2 text-[13px] font-medium text-ink-body transition-editorial hover:text-ink active:scale-[0.97]"
             >
               Back to edit
             </button>
@@ -529,7 +541,7 @@ export function SubmitComposer({ initialGame = null }: SubmitComposerProps) {
               type="button"
               disabled={submitting}
               onClick={handlePublish}
-              className="rounded-md bg-accent px-5 py-2 text-[13px] font-semibold text-accent-ink disabled:opacity-50"
+              className="rounded-md bg-accent px-5 py-2 text-[13px] font-semibold text-accent-ink transition-editorial hover:opacity-90 active:scale-[0.97] disabled:opacity-50"
             >
               {submitting ? "Publishing…" : "Publish line"}
             </button>
