@@ -9,7 +9,7 @@ import {
   verifyGuestToken,
   type ActorRef,
 } from "./api";
-import { auth } from "./auth";
+import { getAuth } from "./auth";
 
 export type Actor = ActorRef;
 
@@ -21,7 +21,7 @@ export async function guestSecret(): Promise<string> {
 export async function resolveActor(request: NextRequest): Promise<Actor | null> {
   let session = null;
   try {
-    session = await auth();
+    session = await (await getAuth()).auth();
   } catch {
     session = null;
   }

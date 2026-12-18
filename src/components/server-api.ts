@@ -40,7 +40,7 @@ export async function fetchServerApi<T>(path: string): Promise<ServerFetchResult
     const parts = url.pathname.split("/").filter(Boolean);
     const db = await getDb();
     const actor = await resolveActor(request);
-    const rest = parts.slice(2);
+    const rest = parts.slice(1);
 
     if (!rest.length) return fail(404, "not_found", "Unknown endpoint.");
 

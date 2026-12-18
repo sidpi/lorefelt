@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { GuestLoginForm } from "@/components/GuestLoginForm";
+import { signInWithDiscord } from "./actions";
 
 export const metadata: Metadata = {
   title: "Sign in",
@@ -32,12 +33,14 @@ export default function LoginPage() {
           </ul>
 
           <div className="pt-2">
-            <a
-              href="/api/auth/signin/discord"
-              className="inline-flex items-center gap-2.5 rounded-md bg-accent px-5 py-3 text-sm font-semibold text-accent-ink transition-opacity hover:opacity-90"
-            >
-              Continue with Discord
-            </a>
+            <form action={signInWithDiscord}>
+              <button
+                type="submit"
+                className="inline-flex items-center gap-2.5 rounded-md bg-accent px-5 py-3 text-sm font-semibold text-accent-ink transition-opacity hover:opacity-90"
+              >
+                Continue with Discord
+              </button>
+            </form>
           </div>
         </section>
 

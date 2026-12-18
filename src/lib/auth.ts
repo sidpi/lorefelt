@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import NextAuth from "next-auth";
+import Discord from "next-auth/providers/discord";
 import type { DiscordProfile } from "next-auth/providers/discord";
 import authConfig from "../../auth.config";
 import { users } from "@/db/schema";
@@ -56,22 +57,57 @@ async function upsertDiscordUser(
   return { id: row.id, displayName: row.display_name, avatarUrl: row.avatar_url };
 }
 
-export const { handlers, auth, signIn, signOut } = NextAuth({
-  ...authConfig,
-  callbacks: {
-    ...authConfig.callbacks,
-    async signIn({ user, account, profile }) {
-      if (account?.provider !== "discord") return true;
-      const local = await upsertDiscordUser(profile as DiscordProfile | undefined, {
-        id: user.id,
-        name: user.name,
-        image: user.image,
-      });
-      if (!local) return false;
-      user.id = local.id;
-      user.name = local.displayName;
-      user.image = local.avatarUrl;
-      return true;
+import { getAppEnv } from "./api";
+
+const AUTH_ENV_KEYS = [
+  "AUTH_SECRET",
+  "AUTH_DISCORD_ID",
+  "AUTH_DISCORD_SECRET",
+  "AUTH_URL",
+  "NEXTAUTH_URL",
+] as const;
+
+// Auth.js reads process.env when the instance is built; on Workers that must
+// happen per request, after OpenNext has exposed the Worker bindings.
+async function bridgeAuthEnv(): Promise<void> {
+  const env = (await getAppEnv()) as unknown as Record<string, string | undefined>;
+  for (const key of AUTH_ENV_KEYS) {
+    const value = env[key];
+    if (value && !process.env[key]) process.env[key] = value;
+  }
+}
+
+let cachedAuth: ReturnType<typeof NextAuth> | null = null;
+
+export async function getAuth(): Promise<ReturnType<typeof NextAuth>> {
+  await bridgeAuthEnv();
+  const env = (await getAppEnv()) as unknown as Record<string, string | undefined>;
+  cachedAuth ??= NextAuth({
+    ...authConfig,
+    secret: env.AUTH_SECRET,
+    providers: [
+      Discord({
+        clientId: env.AUTH_DISCORD_ID,
+        clientSecret: env.AUTH_DISCORD_SECRET,
+        authorization: { params: { scope: "identify" } },
+      }),
+    ],
+    callbacks: {
+      ...authConfig.callbacks,
+      async signIn({ user, account, profile }) {
+        if (account?.provider !== "discord") return true;
+        const local = await upsertDiscordUser(profile as DiscordProfile | undefined, {
+          id: user.id,
+          name: user.name,
+          image: user.image,
+        });
+        if (!local) return false;
+        user.id = local.id;
+        user.name = local.displayName;
+        user.image = local.avatarUrl;
+        return true;
+      },
     },
-  },
-});
+  });
+  return cachedAuth;
+}

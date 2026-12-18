@@ -11,6 +11,8 @@
   "observability": {
     "enabled": true
   },
+  "routes": [{ "pattern": "lore.sidcandev.in", "custom_domain": true }],
+  "vars": { "NEXT_PUBLIC_TURNSTILE_SITE_KEY": "0x4AAAAAAG1vvGC8GIIDq7hA" },
   "d1_databases": [
     {
       "binding": "DB",
