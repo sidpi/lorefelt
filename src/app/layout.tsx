@@ -28,9 +28,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <header className="hairline-b sticky top-0 z-10 bg-canvas/95 backdrop-blur">
           <div className="mx-auto max-w-5xl px-4 sm:px-5">
             <div className="flex h-14 items-center justify-between gap-3">
-              <Link href="/" className="whitespace-nowrap font-serif text-lg tracking-tight sm:text-xl">
-                Lorefelt
-              </Link>
+              <h1 className="whitespace-nowrap">
+                <Link href="/" className="font-serif text-lg tracking-tight sm:text-xl">
+                  Lorefelt
+                </Link>
+              </h1>
 
               <nav className="hidden items-center gap-5 text-sm text-ink-muted sm:flex">
                 {NAV.map((item) => (
