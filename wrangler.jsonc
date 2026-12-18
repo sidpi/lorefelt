@@ -15,8 +15,7 @@
     {
       "binding": "DB",
       "database_name": "lorefelt-db",
-      // Replace with the real id from `npx wrangler d1 create lorefelt-db`
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "746cf2d1-add1-4117-a8aa-fb25d63fab62",
       "migrations_dir": "drizzle"
     }
   ]
