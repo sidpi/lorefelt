@@ -13,6 +13,10 @@ import { DialogueRow } from "@/components/DialogueRow";
 import { FeedFilters } from "@/components/FeedFilters";
 import { GameCover } from "@/components/GameCover";
 import { RateLimitBanner } from "@/components/RateLimitBanner";
+import {
+  RouteTransitionProvider,
+  TransitionStreamShell,
+} from "@/components/RouteTransitionContext";
 
 export const dynamic = "force-dynamic";
 
@@ -56,9 +60,11 @@ async function GameDetailContent({ params, searchParams }: GameDetailPageProps) 
   if (genre) feedQuery.set("genre", genre);
   if (spoilers !== "hide") feedQuery.set("spoilers", spoilers);
 
+  const feedPath = `${API_ROUTES.feed}?${feedQuery.toString()}`;
+
   const [gameResult, feedResult] = await Promise.all([
     fetchServerApi<GameDetail>(API_ROUTES.game(slug)),
-    fetchServerApi<DialogueListResponse>(`${API_ROUTES.feed}?${feedQuery.toString()}`),
+    fetchServerApi<DialogueListResponse>(feedPath),
   ]);
 
   const game = gameResult.data;
@@ -68,7 +74,7 @@ async function GameDetailContent({ params, searchParams }: GameDetailPageProps) 
     return (
       <div className="space-y-6 py-8">
         <p className="text-xs text-ink-muted">
-          <Link href="/games" className="hover:text-ink">
+          <Link href="/games" className="transition-editorial hover:text-ink">
             Games
           </Link>{" "}
           / {slug}
@@ -82,13 +88,13 @@ async function GameDetailContent({ params, searchParams }: GameDetailPageProps) 
         <div className="flex flex-wrap gap-3">
           <Link
             href="/games"
-            className="rounded-md border border-hairline px-4 py-2 text-xs font-medium text-ink-body hover:text-ink"
+            className="rounded-md border border-hairline px-4 py-2 text-xs font-medium text-ink-body transition-editorial hover:text-ink active:scale-[0.98]"
           >
             Back to games
           </Link>
           <Link
             href="/submit"
-            className="rounded-md bg-accent px-4 py-2 text-xs font-semibold text-accent-ink"
+            className="rounded-md bg-accent px-4 py-2 text-xs font-semibold text-accent-ink transition-editorial hover:opacity-90 active:scale-[0.97]"
           >
             Post a line
           </Link>
@@ -103,80 +109,86 @@ async function GameDetailContent({ params, searchParams }: GameDetailPageProps) 
   );
 
   return (
-    <div className="space-y-8">
-      <section className="flex flex-col items-start gap-7 hairline-b pb-8 sm:flex-row sm:items-center sm:gap-12">
-        <GameCover
-          coverImageId={game.coverImageId}
-          gameName={game.name}
-          width={180}
-          height={240}
+    <RouteTransitionProvider>
+      <div className="space-y-8">
+        <section className="flex flex-col items-start gap-7 hairline-b pb-8 sm:flex-row sm:items-center sm:gap-12">
+          <GameCover
+            coverImageId={game.coverImageId}
+            gameName={game.name}
+            width={180}
+            height={240}
+          />
+
+          <div className="min-w-0 flex-1 space-y-3.5">
+            <p className="text-[13px] text-ink-muted">
+              <Link href="/games" className="transition-editorial hover:text-ink">
+                Games
+              </Link>{" "}
+              / {game.name}
+            </p>
+
+            <h1 className="font-serif text-3xl font-bold tracking-tight text-ink sm:text-[42px] sm:leading-[1.15]">
+              {game.name}
+            </h1>
+
+            <p className="text-sm font-medium text-ink-muted">
+              {game.releaseYear ?? "Year unknown"}
+              {genreNames ? ` · ${genreNames}` : ""} ·{" "}
+              <span className="font-mono tabular">
+                {game.quoteCount} {game.quoteCount === 1 ? "saved line" : "saved lines"}
+              </span>
+            </p>
+
+            <div className="pt-1">
+              <Link
+                href={`/submit?game=${encodeURIComponent(game.slug)}`}
+                className="inline-flex rounded-md bg-accent px-4 py-2 text-[13px] font-semibold text-accent-ink transition-editorial hover:opacity-90 active:scale-[0.97]"
+              >
+                Add a line from {game.name}
+              </Link>
+            </div>
+          </div>
+        </section>
+
+        <FeedFilters
+          genres={game.genres}
+          tags={tagsFromItems}
+          activeSort={sort}
+          activeGenre={genre}
+          activeTag={tag}
+          spoilers={spoilers}
+          hideGameFilter
         />
 
-        <div className="min-w-0 flex-1 space-y-3.5">
-          <p className="text-[13px] text-ink-muted">
-            <Link href="/games" className="hover:text-ink">
-              Games
-            </Link>{" "}
-            / {game.name}
-          </p>
+        {feedResult.error ? (
+          <RateLimitBanner error={feedResult.error} className="animate-lore-enter" />
+        ) : null}
 
-          <h1 className="font-serif text-3xl font-bold tracking-tight text-ink sm:text-[42px] sm:leading-[1.15]">
-            {game.name}
-          </h1>
-
-          <p className="text-sm font-medium text-ink-muted">
-            {game.releaseYear ?? "Year unknown"}
-            {genreNames ? ` · ${genreNames}` : ""} ·{" "}
-            <span className="font-mono tabular">
-              {game.quoteCount} {game.quoteCount === 1 ? "saved line" : "saved lines"}
-            </span>
-          </p>
-
-          <div className="pt-1">
-            <Link
-              href={`/submit?game=${encodeURIComponent(game.slug)}`}
-              className="inline-flex rounded-md bg-accent px-4 py-2 text-[13px] font-semibold text-accent-ink"
-            >
-              Add a line from {game.name}
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      <FeedFilters
-        genres={game.genres}
-        tags={tagsFromItems}
-        activeSort={sort}
-        activeGenre={genre}
-        activeTag={tag}
-        spoilers={spoilers}
-        hideGameFilter
-      />
-
-      {feedResult.error ? <RateLimitBanner error={feedResult.error} /> : null}
-
-      <section aria-label={`Lines from ${game.name}`} className="max-w-[780px]">
-        {items.length === 0 ? (
-          <div className="py-8">
-            <p className="font-serif text-xl text-ink">No saved lines match these filters.</p>
-            <p className="mt-2 text-sm text-ink-muted">
-              Be the first to share a memorable line from {game.name}.
-            </p>
-          </div>
-        ) : (
-          <div>
-            {items.map((dialogue) => (
-              <DialogueRow
-                key={dialogue.id}
-                dialogue={dialogue}
-                showCover={false}
-                defaultRevealSpoilers={spoilers === "show"}
-              />
-            ))}
-          </div>
-        )}
-      </section>
-    </div>
+        <section aria-label={`Lines from ${game.name}`} className="max-w-[780px]">
+          <TransitionStreamShell transitionKey={feedPath}>
+            {items.length === 0 ? (
+              <div className="py-8">
+                <p className="font-serif text-xl text-ink">No saved lines match these filters.</p>
+                <p className="mt-2 text-sm text-ink-muted">
+                  Be the first to share a memorable line from {game.name}.
+                </p>
+              </div>
+            ) : (
+              <div>
+                {items.map((dialogue) => (
+                  <DialogueRow
+                    key={dialogue.id}
+                    dialogue={dialogue}
+                    showCover={false}
+                    defaultRevealSpoilers={spoilers === "show"}
+                  />
+                ))}
+              </div>
+            )}
+          </TransitionStreamShell>
+        </section>
+      </div>
+    </RouteTransitionProvider>
   );
 }
 

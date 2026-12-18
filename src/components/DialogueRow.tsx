@@ -32,7 +32,10 @@ export function DialogueRow({
     <article className="hairline-b py-7 first:pt-2">
       <div className="flex items-start gap-[22px]">
         {showCover ? (
-          <Link href={`/games/${dialogue.game.slug}`} className="shrink-0">
+          <Link
+            href={`/games/${dialogue.game.slug}`}
+            className="shrink-0 transition-editorial hover:opacity-90 active:scale-[0.98]"
+          >
             <GameCover
               coverImageId={dialogue.game.coverImageId}
               gameName={dialogue.game.name}
@@ -54,23 +57,29 @@ export function DialogueRow({
                   type="button"
                   aria-expanded={revealed}
                   onClick={() => setManuallyRevealed(true)}
-                  className="rounded-md border border-hairline bg-surface px-3.5 py-2.5 text-sm font-medium text-accent transition-colors hover:bg-surface-raised"
+                  className="rounded-md border border-hairline bg-surface px-3.5 py-2.5 text-sm font-medium text-accent transition-editorial hover:border-accent/40 hover:bg-surface-raised active:scale-[0.98]"
                 >
                   Dialogue and scene hidden — click to reveal
                 </button>
               </div>
             </>
           ) : (
-            <>
+            <div className={manuallyRevealed ? "space-y-2.5 animate-lore-enter" : "space-y-2.5"}>
               <blockquote className="quote-measure font-serif text-xl leading-[31px] text-ink sm:text-[22px]">
-                <Link href={`/quotes/${dialogue.id}`} className="hover:text-ink-body">
+                <Link
+                  href={`/quotes/${dialogue.id}`}
+                  className="transition-editorial hover:text-ink-body"
+                >
                   {formatCurlyQuote(dialogue.quoteText)}
                 </Link>
               </blockquote>
 
               <p className="text-[13px] font-medium text-ink-muted">
                 {dialogue.characterName ? <span>{dialogue.characterName} · </span> : null}
-                <Link href={`/games/${dialogue.game.slug}`} className="hover:text-ink">
+                <Link
+                  href={`/games/${dialogue.game.slug}`}
+                  className="transition-editorial hover:text-ink"
+                >
                   {dialogue.game.name}
                   {yearLabel}
                 </Link>
@@ -82,7 +91,7 @@ export function DialogueRow({
                   {dialogue.opReflection.body}
                 </p>
               ) : null}
-            </>
+            </div>
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
@@ -92,7 +101,7 @@ export function DialogueRow({
                 {isDiscord && dialogue.author.username ? (
                   <Link
                     href={`/u/${encodeURIComponent(dialogue.author.username)}`}
-                    className="text-ink-body hover:text-ink hover:underline"
+                    className="text-ink-body transition-editorial hover:text-ink hover:underline"
                   >
                     @{dialogue.author.handle} ✓
                   </Link>
@@ -110,7 +119,10 @@ export function DialogueRow({
                     {visibleTags.map((tag, idx) => (
                       <span key={tag.slug} className="inline-flex items-center gap-1.5">
                         {idx > 0 ? <span aria-hidden="true">·</span> : null}
-                        <Link href={`/?tag=${encodeURIComponent(tag.slug)}`} className="hover:text-ink">
+                        <Link
+                          href={`/?tag=${encodeURIComponent(tag.slug)}`}
+                          className="transition-editorial hover:text-ink"
+                        >
                           {tag.name}
                         </Link>
                       </span>
@@ -120,7 +132,10 @@ export function DialogueRow({
               ) : null}
 
               <span aria-hidden="true">·</span>
-              <Link href={`/quotes/${dialogue.id}`} className="font-mono tabular hover:text-ink">
+              <Link
+                href={`/quotes/${dialogue.id}`}
+                className="font-mono tabular transition-editorial hover:text-ink"
+              >
                 {dialogue.reflectionCount}{" "}
                 {dialogue.reflectionCount === 1 ? "reflection" : "reflections"}
               </Link>
@@ -141,7 +156,9 @@ export function DialogueRow({
             </div>
           </div>
 
-          {voteError ? <RateLimitBanner error={voteError} className="mt-2" /> : null}
+          {voteError ? (
+            <RateLimitBanner error={voteError} className="mt-2 animate-lore-enter" />
+          ) : null}
         </div>
       </div>
     </article>

@@ -81,19 +81,31 @@ export function VoteButton({
         type="button"
         onClick={handleToggle}
         disabled={pending}
+        aria-busy={pending}
         aria-pressed={voted}
         aria-label={voted ? `Remove vote (${count} votes)` : `Upvote line (${count} votes)`}
-        className={`inline-flex items-center gap-1.5 rounded-[5px] border px-2.5 py-1 font-mono text-xs tabular transition-colors disabled:opacity-60 ${
+        className={`inline-flex items-center gap-1.5 rounded-[5px] border px-2.5 py-1 font-mono text-xs tabular transition-editorial active:scale-95 ${
           voted
             ? "border-accent bg-accent/12 font-medium text-accent"
             : "border-hairline text-ink-muted hover:border-ink/30 hover:text-ink"
         }`}
       >
-        <span aria-hidden="true">▲</span>
+        <span
+          aria-hidden="true"
+          className={`inline-block transition-transform duration-150 ease-[var(--ease-editorial)] ${
+            voted ? "-translate-y-[0.5px]" : "translate-y-0"
+          }`}
+        >
+          ▲
+        </span>
         <span>{count}</span>
       </button>
       {localError ? (
-        <span role="status" aria-live="polite" className="mt-1 text-xs text-danger">
+        <span
+          role="status"
+          aria-live="polite"
+          className="mt-1 animate-lore-fade text-xs text-danger"
+        >
           {localError}
         </span>
       ) : null}
