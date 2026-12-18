@@ -507,6 +507,7 @@ export interface ActorRef {
   id: string;
   handle: string;
   avatarUrl: string | null;
+  username?: string | null;
 }
 
 interface FeedRow {
@@ -1530,7 +1531,12 @@ export async function createReflection(
       body,
       isOriginalPoster,
       isAuthor: true,
-      author: { handle: actor.handle, tier: actor.tier, avatarUrl: actor.avatarUrl },
+      author: {
+        handle: actor.handle,
+        tier: actor.tier,
+        avatarUrl: actor.avatarUrl,
+        ...(actor.tier === "discord" && actor.username ? { username: actor.username } : {}),
+      },
       createdAt: now.toISOString(),
     },
   };

@@ -134,10 +134,34 @@ export async function DELETE(request: NextRequest) {
     const deleted = await deleteUserAccount(db, actor.id);
     if (!deleted) return apiError("not_found", 404);
 
+    const secure = isSecureRequest(request);
     const response = jsonResponse({ deleted: true });
-    response.cookies.delete(GUEST_COOKIE_NAME);
-    response.cookies.delete("authjs.session-token");
-    response.cookies.delete("__Secure-authjs.session-token");
+    response.cookies.set({
+      name: GUEST_COOKIE_NAME,
+      value: "",
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+      secure,
+      maxAge: 0,
+    });
+    response.cookies.set({
+      name: "authjs.session-token",
+      value: "",
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+      maxAge: 0,
+    });
+    response.cookies.set({
+      name: "__Secure-authjs.session-token",
+      value: "",
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+      secure: true,
+      maxAge: 0,
+    });
     return response;
   } catch (error) {
     return serverError(error);
