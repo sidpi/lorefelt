@@ -8,6 +8,7 @@ const newsreader = Newsreader({ subsets: ["latin"], variable: "--font-newsreader
 const jetbrains = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains", display: "swap" });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://lore.sidcandev.in"),
   title: { default: "Lorefelt", template: "%s — Lorefelt" },
   description: "The video game lines that stayed with you.",
 };
@@ -29,8 +30,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <div className="mx-auto max-w-5xl px-4 sm:px-5">
             <div className="flex h-14 items-center justify-between gap-3">
               <h1 className="whitespace-nowrap">
-                <Link href="/" className="font-serif text-lg tracking-tight sm:text-xl">
-                  Lorefelt
+                <Link href="/" className="inline-flex items-center">
+                  <img
+                    src="/logo.png"
+                    alt="Lorefelt"
+                    width={143}
+                    height={30}
+                    decoding="async"
+                    className="h-[26px] w-auto sm:h-[30px]"
+                  />
                 </Link>
               </h1>
 
