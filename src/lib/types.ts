@@ -49,6 +49,7 @@ export interface GameDetail extends GameSummary {
 
 export interface DialogueAuthor {
   handle: string;
+  username?: string | null;
   tier: AuthorTier;
   avatarUrl: string | null;
 }
@@ -58,6 +59,7 @@ export interface Reflection {
   dialogueId: string;
   body: string;
   isOriginalPoster: boolean;
+  isAuthor?: boolean;
   author: DialogueAuthor;
   createdAt: string;
 }
@@ -69,6 +71,7 @@ export interface Dialogue {
   quoteText: string;
   contextNote: string | null;
   isSpoiler: boolean;
+  isAuthor?: boolean;
   author: DialogueAuthor;
   tags: Tag[];
   voteCount: number;
@@ -130,6 +133,73 @@ export interface ProfileStats {
   reflectionCount: number;
 }
 
+export interface AccountSettings {
+  id: string;
+  username: string;
+  displayName: string;
+  bio: string | null;
+  avatarUrl: string | null;
+  displayNameCustomized: boolean;
+  hideSpoilers: boolean;
+}
+
+export interface UpdateAccountRequest {
+  displayName?: string;
+  bio?: string | null;
+  resetDisplayName?: boolean;
+  hideSpoilers?: boolean;
+}
+
+export interface UpdateDialogueRequest {
+  quoteText?: string;
+  characterName?: string | null;
+  contextNote?: string | null;
+  isSpoiler?: boolean;
+  tagSlugs?: string[];
+}
+
+export interface UpdateReflectionRequest {
+  body: string;
+}
+
+export interface ProfileReflectionItem {
+  id: string;
+  dialogueId: string;
+  body: string;
+  isOriginalPoster: boolean;
+  createdAt: string;
+  quoteText: string;
+  characterName: string | null;
+  gameName: string;
+  gameSlug: string;
+}
+
+export interface PublicProfileUser {
+  id: string;
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
+  bio: string | null;
+  createdAt: string;
+}
+
+export interface PublicProfileResponse {
+  user: PublicProfileUser;
+  stats: {
+    submittedCount: number;
+    reflectionCount: number;
+  };
+  items: Dialogue[];
+  hasMore: boolean;
+}
+
+export interface ClaimGuestResponse {
+  claimed: boolean;
+  dialoguesClaimed: number;
+  reflectionsClaimed: number;
+  votesClaimed: number;
+}
+
 export interface GameSearchResponse {
   items: GameSummary[];
   /** false when the query was answered from the local D1 cache only. */
@@ -160,9 +230,15 @@ export const API_ROUTES = {
   vote: (id: string) => `/api/dialogues/${id}/vote`,
   bookmark: (id: string) => `/api/dialogues/${id}/bookmark`,
   reflect: (id: string) => `/api/dialogues/${id}/reflections`,
+  reflection: (dialogueId: string, reflectionId: string) =>
+    `/api/dialogues/${dialogueId}/reflections/${reflectionId}`,
   gameSearch: "/api/games/search",
   game: (slug: string) => `/api/games/${encodeURIComponent(slug)}`,
   games: "/api/games",
   tags: "/api/tags",
   guestSession: "/api/guest/session",
+  account: "/api/account",
+  accountClaimGuest: "/api/account/claim-guest",
+  accountExport: "/api/account/export",
+  spoilerPreference: "/api/preferences/spoilers",
 } as const;

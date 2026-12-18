@@ -1,6 +1,6 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import type { D1Database } from "@cloudflare/workers-types";
-import { and, eq, sql, type SQL } from "drizzle-orm";
+import { and, eq, isNull, sql, type SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { drizzle } from "drizzle-orm/d1";
 import { NextResponse } from "next/server";
@@ -15,7 +15,9 @@ import {
   genres as genresTable,
   guestSessions,
   reflections,
+  reports,
   tags as tagsTable,
+  users,
   votes,
 } from "@/db/schema";
 import type { IgdbGame } from "@/lib/igdb";
@@ -27,9 +29,11 @@ import {
   MAX_TAGS,
   TIER_VOTE_WEIGHT,
   TIER_WEIGHT,
+  type AccountSettings,
   type ApiError,
   type ApiErrorCode,
   type AuthorTier,
+  type ClaimGuestResponse,
   type Dialogue,
   type DialogueAuthor,
   type DialogueDetail,
@@ -37,9 +41,13 @@ import {
   type GameDetail,
   type GameSummary,
   type Genre,
+  type ProfileReflectionItem,
   type ProfileStats,
+  type PublicProfileResponse,
   type Reflection,
   type Tag,
+  type UpdateAccountRequest,
+  type UpdateDialogueRequest,
 } from "@/lib/types";
 
 export interface AppEnv {
@@ -519,11 +527,13 @@ interface FeedRow {
   game_release_year: number | null;
   game_quote_count: number;
   author_handle: string | null;
+  author_username?: string | null;
   author_avatar_url: string | null;
   tags_json: string | null;
   op_reflection_json: string | null;
   has_voted: number | boolean;
   is_bookmarked: number | boolean;
+  is_author?: number | boolean;
 }
 
 interface GameRow {
@@ -587,12 +597,21 @@ function mapGameRow(row: GameRow): GameSummary {
   };
 }
 
-function mapAuthor(row: FeedRow): DialogueAuthor {
-  return {
+function mapAuthor(row: {
+  author_handle: string | null;
+  author_username?: string | null;
+  author_tier: AuthorTier;
+  author_avatar_url: string | null;
+}): DialogueAuthor {
+  const author: DialogueAuthor = {
     handle: row.author_handle ?? "unknown",
     tier: row.author_tier,
     avatarUrl: row.author_tier === "discord" ? row.author_avatar_url : null,
   };
+  if (row.author_tier === "discord" && row.author_username) {
+    author.username = row.author_username;
+  }
+  return author;
 }
 
 function feedSelect(actor: ActorRef | null): SQL {
@@ -608,6 +627,12 @@ function feedSelect(actor: ActorRef | null): SQL {
     userId !== null
       ? sql`EXISTS(SELECT 1 FROM bookmarks b WHERE b.dialogue_id = d.id AND b.user_id = ${userId})`
       : sql`0`;
+  const isAuthor =
+    userId !== null
+      ? sql`CASE WHEN d.author_user_id = ${userId} THEN 1 ELSE 0 END`
+      : guestId !== null
+        ? sql`CASE WHEN d.author_guest_id = ${guestId} THEN 1 ELSE 0 END`
+        : sql`0`;
 
   return sql`SELECT
     d.id AS id,
@@ -627,6 +652,7 @@ function feedSelect(actor: ActorRef | null): SQL {
     g.release_year AS game_release_year,
     g.quote_count AS game_quote_count,
     COALESCE(u.display_name, gs.display_name) AS author_handle,
+    u.username AS author_username,
     u.avatar_url AS author_avatar_url,
     (SELECT json_group_array(json_object('slug', t.slug, 'name', t.name))
        FROM (SELECT t2.slug AS slug, t2.name AS name
@@ -641,7 +667,8 @@ function feedSelect(actor: ActorRef | null): SQL {
        ORDER BY r.created_at ASC
        LIMIT 1) AS op_reflection_json,
     ${hasVoted} AS has_voted,
-    ${isBookmarked} AS is_bookmarked
+    ${isBookmarked} AS is_bookmarked,
+    ${isAuthor} AS is_author
   FROM dialogues d
   JOIN games g ON g.id = d.game_id
   LEFT JOIN users u ON u.id = d.author_user_id
@@ -650,6 +677,7 @@ function feedSelect(actor: ActorRef | null): SQL {
 
 function mapFeedRow(row: FeedRow): Dialogue {
   const author = mapAuthor(row);
+  const isAuthor = Boolean(row.is_author);
   let opReflection: Reflection | null = null;
   if (row.op_reflection_json) {
     try {
@@ -663,6 +691,7 @@ function mapFeedRow(row: FeedRow): Dialogue {
         dialogueId: row.id,
         body: parsed.body,
         isOriginalPoster: true,
+        isAuthor,
         author,
         createdAt: toIso(parsed.createdAt),
       };
@@ -678,6 +707,7 @@ function mapFeedRow(row: FeedRow): Dialogue {
     quoteText: row.quote_text,
     contextNote: row.context_note,
     isSpoiler: Boolean(row.is_spoiler),
+    isAuthor,
     author,
     tags: mapTags(row.tags_json).slice(0, 3),
     voteCount: row.vote_count,
@@ -827,6 +857,15 @@ export async function getDialogueDetail(
   );
   if (!row) return null;
 
+  const userId = actor?.tier === "discord" ? actor.id : null;
+  const guestId = actor?.tier === "guest" ? actor.id : null;
+  const isReflectionAuthor =
+    userId !== null
+      ? sql`CASE WHEN r.author_user_id = ${userId} THEN 1 ELSE 0 END`
+      : guestId !== null
+        ? sql`CASE WHEN r.author_guest_id = ${guestId} THEN 1 ELSE 0 END`
+        : sql`0`;
+
   const [tagRows, reflectionRows, genreRows] = await Promise.all([
     db.all<Tag>(
       sql`SELECT t.slug AS slug, t.name AS name
@@ -842,7 +881,9 @@ export async function getDialogueDetail(
       author_tier: AuthorTier;
       created_at: number;
       handle: string | null;
+      username: string | null;
       avatar_url: string | null;
+      is_author: number | boolean;
     }>(
       sql`SELECT r.id AS id,
                  r.body AS body,
@@ -850,7 +891,9 @@ export async function getDialogueDetail(
                  r.author_tier AS author_tier,
                  r.created_at AS created_at,
                  COALESCE(u.display_name, gs.display_name) AS handle,
-                 u.avatar_url AS avatar_url
+                 u.username AS username,
+                 u.avatar_url AS avatar_url,
+                 ${isReflectionAuthor} AS is_author
           FROM reflections r
           LEFT JOIN users u ON u.id = r.author_user_id
           LEFT JOIN guest_sessions gs ON gs.id = r.author_guest_id
@@ -871,11 +914,13 @@ export async function getDialogueDetail(
     dialogueId: id,
     body: reflection.body,
     isOriginalPoster: Boolean(reflection.is_original_poster),
-    author: {
-      handle: reflection.handle ?? "unknown",
-      tier: reflection.author_tier,
-      avatarUrl: reflection.author_tier === "discord" ? reflection.avatar_url : null,
-    },
+    isAuthor: Boolean(reflection.is_author),
+    author: mapAuthor({
+      author_handle: reflection.handle,
+      author_username: reflection.username,
+      author_tier: reflection.author_tier,
+      author_avatar_url: reflection.avatar_url,
+    }),
     createdAt: toIso(reflection.created_at),
   }));
 
@@ -1119,6 +1164,33 @@ export async function listAuthorDialogues(
   return rows.map(mapFeedRow);
 }
 
+export async function listAuthorDialoguesPaged(
+  db: AppDb,
+  actor: ActorRef,
+  limit = 20,
+  offset = 0,
+): Promise<{ items: Dialogue[]; hasMore: boolean }> {
+  const safeLimit = Math.max(1, Math.min(Math.trunc(limit), 100));
+  const safeOffset = Math.max(0, Math.trunc(offset));
+  const authorFilter =
+    actor.tier === "discord"
+      ? sql`d.author_user_id = ${actor.id}`
+      : sql`d.author_guest_id = ${actor.id}`;
+  const query =
+    safeOffset > 0
+      ? sql`${feedSelect(actor)}
+            WHERE ${authorFilter} AND d.status = 'published'
+            ORDER BY d.created_at DESC
+            LIMIT ${safeLimit + 1} OFFSET ${safeOffset}`
+      : sql`${feedSelect(actor)}
+            WHERE ${authorFilter} AND d.status = 'published'
+            ORDER BY d.created_at DESC
+            LIMIT ${safeLimit + 1}`;
+  const rows = await db.all<FeedRow>(query);
+  const mapped = rows.map(mapFeedRow);
+  return { items: mapped.slice(0, safeLimit), hasMore: mapped.length > safeLimit };
+}
+
 export async function listBookmarkedDialogues(
   db: AppDb,
   actor: ActorRef,
@@ -1134,6 +1206,88 @@ export async function listBookmarkedDialogues(
         LIMIT ${safeLimit}`,
   );
   return rows.map(mapFeedRow);
+}
+
+export async function listBookmarkedDialoguesPaged(
+  db: AppDb,
+  actor: ActorRef,
+  limit = 20,
+  offset = 0,
+): Promise<{ items: Dialogue[]; hasMore: boolean }> {
+  if (actor.tier !== "discord") return { items: [], hasMore: false };
+  const safeLimit = Math.max(1, Math.min(Math.trunc(limit), 100));
+  const safeOffset = Math.max(0, Math.trunc(offset));
+  const query =
+    safeOffset > 0
+      ? sql`${feedSelect(actor)}
+            JOIN bookmarks b ON b.dialogue_id = d.id
+            WHERE b.user_id = ${actor.id} AND d.status = 'published'
+            ORDER BY b.created_at DESC
+            LIMIT ${safeLimit + 1} OFFSET ${safeOffset}`
+      : sql`${feedSelect(actor)}
+            JOIN bookmarks b ON b.dialogue_id = d.id
+            WHERE b.user_id = ${actor.id} AND d.status = 'published'
+            ORDER BY b.created_at DESC
+            LIMIT ${safeLimit + 1}`;
+  const rows = await db.all<FeedRow>(query);
+  const mapped = rows.map(mapFeedRow);
+  return { items: mapped.slice(0, safeLimit), hasMore: mapped.length > safeLimit };
+}
+
+export async function listAuthorReflections(
+  db: AppDb,
+  actor: ActorRef,
+  limit = 20,
+  offset = 0,
+): Promise<{ items: ProfileReflectionItem[]; hasMore: boolean }> {
+  const safeLimit = Math.max(1, Math.min(Math.trunc(limit), 100));
+  const safeOffset = Math.max(0, Math.trunc(offset));
+  const authorFilter =
+    actor.tier === "discord"
+      ? sql`r.author_user_id = ${actor.id}`
+      : sql`r.author_guest_id = ${actor.id}`;
+
+  const rows = await db.all<{
+    id: string;
+    dialogue_id: string;
+    body: string;
+    is_original_poster: number | boolean;
+    created_at: number;
+    quote_text: string;
+    character_name: string | null;
+    game_name: string;
+    game_slug: string;
+  }>(
+    sql`SELECT r.id AS id,
+               r.dialogue_id AS dialogue_id,
+               r.body AS body,
+               r.is_original_poster AS is_original_poster,
+               r.created_at AS created_at,
+               d.quote_text AS quote_text,
+               d.character_name AS character_name,
+               g.name AS game_name,
+               g.slug AS game_slug
+        FROM reflections r
+        JOIN dialogues d ON d.id = r.dialogue_id
+        JOIN games g ON g.id = d.game_id
+        WHERE ${authorFilter} AND r.status = 'published' AND d.status = 'published'
+        ORDER BY r.created_at DESC
+        LIMIT ${safeLimit + 1} OFFSET ${safeOffset}`,
+  );
+
+  const items: ProfileReflectionItem[] = rows.slice(0, safeLimit).map((row) => ({
+    id: row.id,
+    dialogueId: row.dialogue_id,
+    body: row.body,
+    isOriginalPoster: Boolean(row.is_original_poster),
+    createdAt: toIso(row.created_at),
+    quoteText: row.quote_text,
+    characterName: row.character_name,
+    gameName: row.game_name,
+    gameSlug: row.game_slug,
+  }));
+
+  return { items, hasMore: rows.length > safeLimit };
 }
 
 export async function getProfileStats(db: AppDb, actor: ActorRef): Promise<ProfileStats> {
@@ -1160,23 +1314,122 @@ export async function getProfileStats(db: AppDb, actor: ActorRef): Promise<Profi
         )
       : Promise.resolve({ count: 0 });
 
-  const [submittedRow, savedRow] = await Promise.all([submittedPromise, savedPromise]);
+  const reflectionPromise =
+    actor.tier === "discord"
+      ? db.get<{ count: number }>(
+          sql`SELECT COUNT(*) AS count
+              FROM reflections r
+              JOIN dialogues d ON d.id = r.dialogue_id
+              WHERE r.author_user_id = ${actor.id} AND r.status = 'published' AND d.status = 'published'`,
+        )
+      : db.get<{ count: number }>(
+          sql`SELECT COUNT(*) AS count
+              FROM reflections r
+              JOIN dialogues d ON d.id = r.dialogue_id
+              WHERE r.author_guest_id = ${actor.id} AND r.status = 'published' AND d.status = 'published'`,
+        );
+
+  const [submittedRow, savedRow, reflectionRow] = await Promise.all([
+    submittedPromise,
+    savedPromise,
+    reflectionPromise,
+  ]);
 
   return {
     submittedCount: Number(submittedRow?.count ?? 0),
     savedCount: Number(savedRow?.count ?? 0),
-    reflectionCount: 0,
+    reflectionCount: Number(reflectionRow?.count ?? 0),
+  };
+}
+
+export async function getPublicProfileByHandle(
+  db: AppDb,
+  handle: string,
+  viewer: ActorRef | null,
+  limit = 20,
+  offset = 0,
+): Promise<PublicProfileResponse | null> {
+  const trimmed = handle.trim();
+  if (!trimmed) return null;
+  const normalized = trimmed.toLowerCase();
+
+  const user = await db.get<{
+    id: string;
+    username: string;
+    display_name: string;
+    avatar_url: string | null;
+    bio: string | null;
+    created_at: number;
+  }>(
+    sql`SELECT id, username, display_name, avatar_url, bio, created_at
+        FROM users
+        WHERE username = ${normalized} OR username = ${trimmed}
+        ORDER BY last_seen_at DESC
+        LIMIT 1`,
+  );
+  if (!user) return null;
+
+  const safeLimit = Math.max(1, Math.min(Math.trunc(limit), 100));
+  const safeOffset = Math.max(0, Math.trunc(offset));
+
+  const [submittedRow, reflectionRow, dialogueRows] = await Promise.all([
+    db.get<{ count: number }>(
+      sql`SELECT COUNT(*) AS count
+          FROM dialogues
+          WHERE author_user_id = ${user.id} AND status = 'published'`,
+    ),
+    db.get<{ count: number }>(
+      sql`SELECT COUNT(*) AS count
+          FROM reflections r
+          JOIN dialogues d ON d.id = r.dialogue_id
+          WHERE r.author_user_id = ${user.id} AND r.status = 'published' AND d.status = 'published'`,
+    ),
+    db.all<FeedRow>(
+      sql`${feedSelect(viewer)}
+          WHERE d.author_user_id = ${user.id} AND d.status = 'published'
+          ORDER BY d.created_at DESC
+          LIMIT ${safeLimit + 1} OFFSET ${safeOffset}`,
+    ),
+  ]);
+
+  const mapped = dialogueRows.map(mapFeedRow);
+
+  return {
+    user: {
+      id: user.id,
+      username: user.username,
+      displayName: user.display_name,
+      avatarUrl: user.avatar_url,
+      bio: user.bio,
+      createdAt: toIso(user.created_at),
+    },
+    stats: {
+      submittedCount: Number(submittedRow?.count ?? 0),
+      reflectionCount: Number(reflectionRow?.count ?? 0),
+    },
+    items: mapped.slice(0, safeLimit),
+    hasMore: mapped.length > safeLimit,
   };
 }
 
 export async function listReflections(
   db: AppDb,
   dialogueId: string,
+  actor: ActorRef | null = null,
 ): Promise<Reflection[] | null> {
   const dialogue = await db.get<{ id: string }>(
     sql`SELECT id FROM dialogues WHERE id = ${dialogueId} AND status = 'published' LIMIT 1`,
   );
   if (!dialogue) return null;
+
+  const userId = actor?.tier === "discord" ? actor.id : null;
+  const guestId = actor?.tier === "guest" ? actor.id : null;
+  const isAuthorSql =
+    userId !== null
+      ? sql`CASE WHEN r.author_user_id = ${userId} THEN 1 ELSE 0 END`
+      : guestId !== null
+        ? sql`CASE WHEN r.author_guest_id = ${guestId} THEN 1 ELSE 0 END`
+        : sql`0`;
 
   const rows = await db.all<{
     id: string;
@@ -1185,7 +1438,9 @@ export async function listReflections(
     author_tier: AuthorTier;
     created_at: number;
     handle: string | null;
+    username: string | null;
     avatar_url: string | null;
+    is_author: number | boolean;
   }>(
     sql`SELECT r.id AS id,
                r.body AS body,
@@ -1193,7 +1448,9 @@ export async function listReflections(
                r.author_tier AS author_tier,
                r.created_at AS created_at,
                COALESCE(u.display_name, gs.display_name) AS handle,
-               u.avatar_url AS avatar_url
+               u.username AS username,
+               u.avatar_url AS avatar_url,
+               ${isAuthorSql} AS is_author
         FROM reflections r
         LEFT JOIN users u ON u.id = r.author_user_id
         LEFT JOIN guest_sessions gs ON gs.id = r.author_guest_id
@@ -1206,11 +1463,13 @@ export async function listReflections(
     dialogueId,
     body: row.body,
     isOriginalPoster: Boolean(row.is_original_poster),
-    author: {
-      handle: row.handle ?? "unknown",
-      tier: row.author_tier,
-      avatarUrl: row.author_tier === "discord" ? row.avatar_url : null,
-    },
+    isAuthor: Boolean(row.is_author),
+    author: mapAuthor({
+      author_handle: row.handle,
+      author_username: row.username,
+      author_tier: row.author_tier,
+      author_avatar_url: row.avatar_url,
+    }),
     createdAt: toIso(row.created_at),
   }));
 }
@@ -1270,10 +1529,666 @@ export async function createReflection(
       dialogueId,
       body,
       isOriginalPoster,
+      isAuthor: true,
       author: { handle: actor.handle, tier: actor.tier, avatarUrl: actor.avatarUrl },
       createdAt: now.toISOString(),
     },
   };
+}
+
+function isActorOwner(
+  actor: ActorRef,
+  authorUserId: string | null,
+  authorGuestId: string | null,
+): boolean {
+  return actor.tier === "discord" ? authorUserId === actor.id : authorGuestId === actor.id;
+}
+
+function isUniqueConstraintError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return /unique/i.test(message);
+}
+
+export type UpdateDialogueResult =
+  | { status: "ok"; dialogue: Dialogue }
+  | { status: "not_found" }
+  | { status: "forbidden" }
+  | { status: "quote_locked" }
+  | { status: "duplicate" };
+
+export async function updateDialogue(
+  db: AppDb,
+  dialogueId: string,
+  actor: ActorRef,
+  input: UpdateDialogueRequest,
+): Promise<UpdateDialogueResult> {
+  const existing = await db.get<{
+    id: string;
+    game_id: number;
+    quote_text: string;
+    quote_hash: string;
+    author_user_id: string | null;
+    author_guest_id: string | null;
+    vote_count: number;
+    reflection_count: number;
+  }>(
+    sql`SELECT id, game_id, quote_text, quote_hash, author_user_id, author_guest_id, vote_count, reflection_count
+        FROM dialogues
+        WHERE id = ${dialogueId} AND status = 'published'
+        LIMIT 1`,
+  );
+  if (!existing) return { status: "not_found" };
+  if (!isActorOwner(actor, existing.author_user_id, existing.author_guest_id)) {
+    return { status: "forbidden" };
+  }
+
+  const updates: Partial<typeof dialogues.$inferInsert> = {};
+
+  if (input.quoteText !== undefined) {
+    const trimmedQuote = input.quoteText.trim();
+    if (trimmedQuote !== existing.quote_text) {
+      if (existing.vote_count > 0 || existing.reflection_count > 0) {
+        return { status: "quote_locked" };
+      }
+      const nextHash = await quoteHash(trimmedQuote);
+      const duplicate = await db.get<{ id: string }>(
+        sql`SELECT id
+            FROM dialogues
+            WHERE game_id = ${existing.game_id} AND quote_hash = ${nextHash} AND id != ${dialogueId}
+            LIMIT 1`,
+      );
+      if (duplicate) return { status: "duplicate" };
+      updates.quoteText = trimmedQuote;
+      updates.quoteHash = nextHash;
+    }
+  }
+
+  if (input.characterName !== undefined) {
+    updates.characterName = input.characterName?.trim() || null;
+  }
+  if (input.contextNote !== undefined) {
+    updates.contextNote = input.contextNote?.trim() || null;
+  }
+  if (input.isSpoiler !== undefined) {
+    updates.isSpoiler = Boolean(input.isSpoiler);
+  }
+
+  const statements: BatchItem<"sqlite">[] = [];
+  if (Object.keys(updates).length > 0) {
+    statements.push(db.update(dialogues).set(updates).where(eq(dialogues.id, dialogueId)));
+  }
+
+  if (input.tagSlugs !== undefined) {
+    const tagSlugs = dedupe(
+      input.tagSlugs.map(normalizeTagSlug).filter((slug) => slug.length > 0),
+    ).slice(0, MAX_TAGS);
+    statements.push(db.delete(dialogueTags).where(eq(dialogueTags.dialogueId, dialogueId)));
+    for (const slug of tagSlugs) {
+      statements.push(
+        db
+          .insert(tagsTable)
+          .values({ slug, name: slug.replace(/-/g, " ") })
+          .onConflictDoNothing(),
+        db
+          .insert(dialogueTags)
+          .values({ dialogueId, tagSlug: slug })
+          .onConflictDoNothing(),
+      );
+    }
+  }
+
+  if (statements.length > 0) {
+    try {
+      await db.batch(statements as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);
+    } catch (error) {
+      if (isUniqueConstraintError(error)) return { status: "duplicate" };
+      throw error;
+    }
+  }
+
+  const updated = await getDialogue(db, dialogueId, actor);
+  if (!updated) return { status: "not_found" };
+  return { status: "ok", dialogue: updated };
+}
+
+export type DeleteMutationResult =
+  | { status: "ok" }
+  | { status: "not_found" }
+  | { status: "forbidden" };
+
+export async function deleteDialogue(
+  db: AppDb,
+  dialogueId: string,
+  actor: ActorRef,
+): Promise<DeleteMutationResult> {
+  const existing = await db.get<{
+    id: string;
+    game_id: number;
+    author_user_id: string | null;
+    author_guest_id: string | null;
+  }>(
+    sql`SELECT id, game_id, author_user_id, author_guest_id
+        FROM dialogues
+        WHERE id = ${dialogueId} AND status = 'published'
+        LIMIT 1`,
+  );
+  if (!existing) return { status: "not_found" };
+  if (!isActorOwner(actor, existing.author_user_id, existing.author_guest_id)) {
+    return { status: "forbidden" };
+  }
+
+  await db.batch([
+    db.delete(dialogues).where(eq(dialogues.id, dialogueId)),
+    db
+      .update(gamesTable)
+      .set({ quoteCount: sql`MAX(${gamesTable.quoteCount} - 1, 0)` })
+      .where(eq(gamesTable.id, existing.game_id)),
+  ] as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);
+
+  return { status: "ok" };
+}
+
+export type UpdateReflectionResult =
+  | { status: "ok"; reflection: Reflection }
+  | { status: "not_found" }
+  | { status: "forbidden" };
+
+export async function updateReflection(
+  db: AppDb,
+  dialogueId: string,
+  reflectionId: string,
+  actor: ActorRef,
+  body: string,
+): Promise<UpdateReflectionResult> {
+  const existing = await db.get<{
+    id: string;
+    dialogue_id: string;
+    is_original_poster: number | boolean;
+    author_user_id: string | null;
+    author_guest_id: string | null;
+    author_tier: AuthorTier;
+    created_at: number;
+    handle: string | null;
+    username: string | null;
+    avatar_url: string | null;
+  }>(
+    sql`SELECT r.id AS id,
+               r.dialogue_id AS dialogue_id,
+               r.is_original_poster AS is_original_poster,
+               r.author_user_id AS author_user_id,
+               r.author_guest_id AS author_guest_id,
+               r.author_tier AS author_tier,
+               r.created_at AS created_at,
+               COALESCE(u.display_name, gs.display_name) AS handle,
+               u.username AS username,
+               u.avatar_url AS avatar_url
+        FROM reflections r
+        JOIN dialogues d ON d.id = r.dialogue_id
+        LEFT JOIN users u ON u.id = r.author_user_id
+        LEFT JOIN guest_sessions gs ON gs.id = r.author_guest_id
+        WHERE r.id = ${reflectionId}
+          AND r.dialogue_id = ${dialogueId}
+          AND r.status = 'published'
+          AND d.status = 'published'
+        LIMIT 1`,
+  );
+  if (!existing) return { status: "not_found" };
+  if (!isActorOwner(actor, existing.author_user_id, existing.author_guest_id)) {
+    return { status: "forbidden" };
+  }
+
+  const trimmedBody = body.trim();
+  await db.update(reflections).set({ body: trimmedBody }).where(eq(reflections.id, reflectionId));
+
+  return {
+    status: "ok",
+    reflection: {
+      id: existing.id,
+      dialogueId: existing.dialogue_id,
+      body: trimmedBody,
+      isOriginalPoster: Boolean(existing.is_original_poster),
+      isAuthor: true,
+      author: mapAuthor({
+        author_handle: existing.handle,
+        author_username: existing.username,
+        author_tier: existing.author_tier,
+        author_avatar_url: existing.avatar_url,
+      }),
+      createdAt: toIso(existing.created_at),
+    },
+  };
+}
+
+export async function deleteReflection(
+  db: AppDb,
+  dialogueId: string,
+  reflectionId: string,
+  actor: ActorRef,
+): Promise<DeleteMutationResult> {
+  const existing = await db.get<{
+    id: string;
+    dialogue_id: string;
+    author_user_id: string | null;
+    author_guest_id: string | null;
+  }>(
+    sql`SELECT r.id AS id,
+               r.dialogue_id AS dialogue_id,
+               r.author_user_id AS author_user_id,
+               r.author_guest_id AS author_guest_id
+        FROM reflections r
+        JOIN dialogues d ON d.id = r.dialogue_id
+        WHERE r.id = ${reflectionId}
+          AND r.dialogue_id = ${dialogueId}
+          AND r.status = 'published'
+          AND d.status = 'published'
+        LIMIT 1`,
+  );
+  if (!existing) return { status: "not_found" };
+  if (!isActorOwner(actor, existing.author_user_id, existing.author_guest_id)) {
+    return { status: "forbidden" };
+  }
+
+  await db.batch([
+    db.delete(reflections).where(eq(reflections.id, reflectionId)),
+    db
+      .update(dialogues)
+      .set({ reflectionCount: sql`MAX(${dialogues.reflectionCount} - 1, 0)` })
+      .where(eq(dialogues.id, dialogueId)),
+  ] as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);
+
+  return { status: "ok" };
+}
+
+export async function claimGuestSession(
+  db: AppDb,
+  guestId: string,
+  userId: string,
+): Promise<ClaimGuestResponse> {
+  const guest = await db.get<{
+    id: string;
+    is_blocked: number | boolean;
+    claimed_by_user_id: string | null;
+  }>(
+    sql`SELECT id, is_blocked, claimed_by_user_id
+        FROM guest_sessions
+        WHERE id = ${guestId}
+        LIMIT 1`,
+  );
+  if (!guest || Boolean(guest.is_blocked) || guest.claimed_by_user_id !== null) {
+    return { claimed: false, dialoguesClaimed: 0, reflectionsClaimed: 0, votesClaimed: 0 };
+  }
+
+  const [collidingVotes, dialogueCountRow, reflectionCountRow, voteCountRow] = await Promise.all([
+    db.all<{ vote_id: string; dialogue_id: string; weight: number }>(
+      sql`SELECT gv.id AS vote_id, gv.dialogue_id AS dialogue_id, gv.weight AS weight
+          FROM votes gv
+          JOIN votes uv ON uv.dialogue_id = gv.dialogue_id AND uv.voter_user_id = ${userId}
+          WHERE gv.voter_guest_id = ${guestId}`,
+    ),
+    db.get<{ count: number }>(
+      sql`SELECT COUNT(*) AS count FROM dialogues WHERE author_guest_id = ${guestId}`,
+    ),
+    db.get<{ count: number }>(
+      sql`SELECT COUNT(*) AS count FROM reflections WHERE author_guest_id = ${guestId}`,
+    ),
+    db.get<{ count: number }>(
+      sql`SELECT COUNT(*) AS count FROM votes WHERE voter_guest_id = ${guestId}`,
+    ),
+  ]);
+
+  const statements: BatchItem<"sqlite">[] = [];
+  for (const collision of collidingVotes) {
+    statements.push(
+      db.delete(votes).where(eq(votes.id, collision.vote_id)),
+      db
+        .update(dialogues)
+        .set({
+          voteCount: sql`MAX(${dialogues.voteCount} - 1, 0)`,
+          weightedScore: sql`MAX(${dialogues.weightedScore} - ${collision.weight}, 0)`,
+        })
+        .where(eq(dialogues.id, collision.dialogue_id)),
+    );
+  }
+
+  statements.push(
+    db
+      .update(votes)
+      .set({ voterUserId: userId, voterGuestId: null, voterTier: "discord" })
+      .where(eq(votes.voterGuestId, guestId)),
+    db
+      .update(dialogues)
+      .set({ authorUserId: userId, authorGuestId: null, authorTier: "discord" })
+      .where(eq(dialogues.authorGuestId, guestId)),
+    db
+      .update(reflections)
+      .set({ authorUserId: userId, authorGuestId: null, authorTier: "discord" })
+      .where(eq(reflections.authorGuestId, guestId)),
+    db
+      .update(reports)
+      .set({ reporterUserId: userId, reporterGuestId: null })
+      .where(eq(reports.reporterGuestId, guestId)),
+    db
+      .update(guestSessions)
+      .set({ claimedByUserId: userId })
+      .where(and(eq(guestSessions.id, guestId), isNull(guestSessions.claimedByUserId))),
+  );
+
+  await db.batch(statements as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);
+
+  return {
+    claimed: true,
+    dialoguesClaimed: Number(dialogueCountRow?.count ?? 0),
+    reflectionsClaimed: Number(reflectionCountRow?.count ?? 0),
+    votesClaimed: Math.max(0, Number(voteCountRow?.count ?? 0) - collidingVotes.length),
+  };
+}
+
+interface UserSettingsRow {
+  id: string;
+  username: string;
+  display_name: string;
+  bio: string | null;
+  avatar_url: string | null;
+  display_name_customized: number | boolean;
+  hide_spoilers: number | boolean;
+}
+
+function mapAccountSettings(row: UserSettingsRow): AccountSettings {
+  return {
+    id: row.id,
+    username: row.username,
+    displayName: row.display_name,
+    bio: row.bio,
+    avatarUrl: row.avatar_url,
+    displayNameCustomized: Boolean(row.display_name_customized),
+    hideSpoilers: Boolean(row.hide_spoilers),
+  };
+}
+
+export async function getAccountSettings(
+  db: AppDb,
+  userId: string,
+): Promise<AccountSettings | null> {
+  const row = await db.get<UserSettingsRow>(
+    sql`SELECT id, username, display_name, bio, avatar_url, display_name_customized, hide_spoilers
+        FROM users
+        WHERE id = ${userId}
+        LIMIT 1`,
+  );
+  return row ? mapAccountSettings(row) : null;
+}
+
+export async function updateAccountSettings(
+  db: AppDb,
+  userId: string,
+  input: UpdateAccountRequest,
+): Promise<AccountSettings | null> {
+  const existing = await db.get<UserSettingsRow>(
+    sql`SELECT id, username, display_name, bio, avatar_url, display_name_customized, hide_spoilers
+        FROM users
+        WHERE id = ${userId}
+        LIMIT 1`,
+  );
+  if (!existing) return null;
+
+  const updates: Partial<typeof users.$inferInsert> = {};
+
+  if (input.resetDisplayName === true) {
+    updates.displayName = existing.username;
+    updates.displayNameCustomized = false;
+  } else if (input.displayName !== undefined) {
+    const trimmedName = input.displayName.trim();
+    if (trimmedName.length < 2 || trimmedName.length > 40) {
+      throw new Error("Display name must be between 2 and 40 characters.");
+    }
+    updates.displayName = trimmedName;
+    updates.displayNameCustomized = true;
+  }
+
+  if (input.bio !== undefined) {
+    if (input.bio === null) {
+      updates.bio = null;
+    } else {
+      const trimmedBio = input.bio.trim();
+      if (trimmedBio.length > 280) {
+        throw new Error("Bio must be 280 characters or fewer.");
+      }
+      updates.bio = trimmedBio.length > 0 ? trimmedBio : null;
+    }
+  }
+
+  if (input.hideSpoilers !== undefined) {
+    updates.hideSpoilers = Boolean(input.hideSpoilers);
+  }
+
+  if (Object.keys(updates).length > 0) {
+    await db.update(users).set(updates).where(eq(users.id, userId));
+  }
+
+  return getAccountSettings(db, userId);
+}
+
+export async function exportUserArchive(
+  db: AppDb,
+  userId: string,
+): Promise<Record<string, unknown> | null> {
+  const user = await db.get<{
+    id: string;
+    username: string;
+    display_name: string;
+    bio: string | null;
+    avatar_url: string | null;
+    display_name_customized: number | boolean;
+    hide_spoilers: number | boolean;
+    created_at: number;
+    last_seen_at: number;
+  }>(
+    sql`SELECT id, username, display_name, bio, avatar_url, display_name_customized, hide_spoilers, created_at, last_seen_at
+        FROM users
+        WHERE id = ${userId}
+        LIMIT 1`,
+  );
+  if (!user) return null;
+
+  const [userDialogues, userReflections, userBookmarks, userVotes, userReports, claimedSessions] =
+    await Promise.all([
+      db.all<{
+        id: string;
+        game_id: number;
+        game_slug: string;
+        game_name: string;
+        character_name: string | null;
+        quote_text: string;
+        context_note: string | null;
+        is_spoiler: number | boolean;
+        status: string;
+        vote_count: number;
+        reflection_count: number;
+        created_at: number;
+      }>(
+        sql`SELECT d.id, d.game_id, g.slug AS game_slug, g.name AS game_name,
+                   d.character_name, d.quote_text, d.context_note, d.is_spoiler,
+                   d.status, d.vote_count, d.reflection_count, d.created_at
+            FROM dialogues d
+            JOIN games g ON g.id = d.game_id
+            WHERE d.author_user_id = ${userId}
+            ORDER BY d.created_at DESC`,
+      ),
+      db.all<{
+        id: string;
+        dialogue_id: string;
+        body: string;
+        is_original_poster: number | boolean;
+        status: string;
+        created_at: number;
+      }>(
+        sql`SELECT id, dialogue_id, body, is_original_poster, status, created_at
+            FROM reflections
+            WHERE author_user_id = ${userId}
+            ORDER BY created_at DESC`,
+      ),
+      db.all<{ dialogue_id: string; created_at: number }>(
+        sql`SELECT dialogue_id, created_at
+            FROM bookmarks
+            WHERE user_id = ${userId}
+            ORDER BY created_at DESC`,
+      ),
+      db.all<{ id: string; dialogue_id: string; weight: number; created_at: number }>(
+        sql`SELECT id, dialogue_id, weight, created_at
+            FROM votes
+            WHERE voter_user_id = ${userId}`,
+      ),
+      db.all<{ id: string; dialogue_id: string; reason: string; status: string; created_at: number }>(
+        sql`SELECT id, dialogue_id, reason, status, created_at
+            FROM reports
+            WHERE reporter_user_id = ${userId}`,
+      ),
+      db.all<{ id: string; display_name: string; created_at: number; expires_at: number }>(
+        sql`SELECT id, display_name, created_at, expires_at
+            FROM guest_sessions
+            WHERE claimed_by_user_id = ${userId}`,
+      ),
+    ]);
+
+  return {
+    exportedAt: new Date().toISOString(),
+    user: {
+      id: user.id,
+      username: user.username,
+      displayName: user.display_name,
+      bio: user.bio,
+      avatarUrl: user.avatar_url,
+      displayNameCustomized: Boolean(user.display_name_customized),
+      hideSpoilers: Boolean(user.hide_spoilers),
+      createdAt: toIso(user.created_at),
+      lastSeenAt: toIso(user.last_seen_at),
+    },
+    dialogues: userDialogues.map((row) => ({
+      id: row.id,
+      gameId: row.game_id,
+      gameSlug: row.game_slug,
+      gameName: row.game_name,
+      characterName: row.character_name,
+      quoteText: row.quote_text,
+      contextNote: row.context_note,
+      isSpoiler: Boolean(row.is_spoiler),
+      status: row.status,
+      voteCount: row.vote_count,
+      reflectionCount: row.reflection_count,
+      createdAt: toIso(row.created_at),
+    })),
+    reflections: userReflections.map((row) => ({
+      id: row.id,
+      dialogueId: row.dialogue_id,
+      body: row.body,
+      isOriginalPoster: Boolean(row.is_original_poster),
+      status: row.status,
+      createdAt: toIso(row.created_at),
+    })),
+    bookmarks: userBookmarks.map((row) => ({
+      dialogueId: row.dialogue_id,
+      createdAt: toIso(row.created_at),
+    })),
+    votes: userVotes.map((row) => ({
+      id: row.id,
+      dialogueId: row.dialogue_id,
+      weight: row.weight,
+      createdAt: toIso(row.created_at),
+    })),
+    reports: userReports.map((row) => ({
+      id: row.id,
+      dialogueId: row.dialogue_id,
+      reason: row.reason,
+      status: row.status,
+      createdAt: toIso(row.created_at),
+    })),
+    claimedGuestSessions: claimedSessions.map((row) => ({
+      id: row.id,
+      displayName: row.display_name,
+      createdAt: toIso(row.created_at),
+      expiresAt: toIso(row.expires_at),
+    })),
+  };
+}
+
+export async function deleteUserAccount(db: AppDb, userId: string): Promise<boolean> {
+  const existing = await db.get<{ id: string }>(
+    sql`SELECT id FROM users WHERE id = ${userId} LIMIT 1`,
+  );
+  if (!existing) return false;
+
+  const [gameQuoteCounts, reflectionCounts, userVotes] = await Promise.all([
+    db.all<{ game_id: number; count: number }>(
+      sql`SELECT game_id, COUNT(*) AS count
+          FROM dialogues
+          WHERE author_user_id = ${userId} AND status = 'published'
+          GROUP BY game_id`,
+    ),
+    db.all<{ dialogue_id: string; count: number }>(
+      sql`SELECT r.dialogue_id AS dialogue_id, COUNT(*) AS count
+          FROM reflections r
+          JOIN dialogues d ON d.id = r.dialogue_id
+          WHERE r.author_user_id = ${userId}
+            AND r.status = 'published'
+            AND (d.author_user_id IS NULL OR d.author_user_id != ${userId})
+          GROUP BY r.dialogue_id`,
+    ),
+    db.all<{ dialogue_id: string; weight: number }>(
+      sql`SELECT v.dialogue_id AS dialogue_id, v.weight AS weight
+          FROM votes v
+          JOIN dialogues d ON d.id = v.dialogue_id
+          WHERE v.voter_user_id = ${userId}
+            AND (d.author_user_id IS NULL OR d.author_user_id != ${userId})`,
+    ),
+  ]);
+
+  const statements: BatchItem<"sqlite">[] = [];
+
+  for (const row of gameQuoteCounts) {
+    statements.push(
+      db
+        .update(gamesTable)
+        .set({ quoteCount: sql`MAX(${gamesTable.quoteCount} - ${row.count}, 0)` })
+        .where(eq(gamesTable.id, row.game_id)),
+    );
+  }
+
+  for (const row of reflectionCounts) {
+    statements.push(
+      db
+        .update(dialogues)
+        .set({ reflectionCount: sql`MAX(${dialogues.reflectionCount} - ${row.count}, 0)` })
+        .where(eq(dialogues.id, row.dialogue_id)),
+    );
+  }
+
+  for (const row of userVotes) {
+    statements.push(
+      db
+        .update(dialogues)
+        .set({
+          voteCount: sql`MAX(${dialogues.voteCount} - 1, 0)`,
+          weightedScore: sql`MAX(${dialogues.weightedScore} - ${row.weight}, 0)`,
+        })
+        .where(eq(dialogues.id, row.dialogue_id)),
+    );
+  }
+
+  statements.push(
+    db.delete(reports).where(eq(reports.reporterUserId, userId)),
+    db.delete(votes).where(eq(votes.voterUserId, userId)),
+    db.delete(reflections).where(eq(reflections.authorUserId, userId)),
+    db.delete(dialogues).where(eq(dialogues.authorUserId, userId)),
+    db.delete(bookmarks).where(eq(bookmarks.userId, userId)),
+    db
+      .update(guestSessions)
+      .set({ claimedByUserId: null })
+      .where(eq(guestSessions.claimedByUserId, userId)),
+    db.delete(users).where(eq(users.id, userId)),
+  );
+
+  await db.batch(statements as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);
+  return true;
 }
 
 export async function listGames(db: AppDb): Promise<GameSummary[]> {
@@ -1352,7 +2267,7 @@ export async function searchCachedGames(db: AppDb, query: string): Promise<GameS
             FROM dialogues_fts
             JOIN dialogues d ON d.id = dialogues_fts.dialogue_id
             JOIN games g ON g.id = d.game_id
-            WHERE dialogues_fts MATCH ${ftsQuery}
+            WHERE dialogues_fts MATCH ${ftsQuery} AND d.status = 'published'
             ORDER BY g.quote_count DESC, g.name ASC
             LIMIT 10`,
       )

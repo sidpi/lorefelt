@@ -99,6 +99,18 @@ export const voteRules: RateRule[] = [{ action: "vote", limit: 60, window: "1 m"
 
 export const bookmarkRules: RateRule[] = [{ action: "bookmark", limit: 60, window: "1 m" }];
 
+export const accountRules: RateRule[] = [{ action: "account", limit: 20, window: "1 m" }];
+
+export const dialogueMutateRules: RateRule[] = [
+  { action: "dialogue_mutate", limit: 30, window: "1 m" },
+];
+
+export const reflectionMutateRules: RateRule[] = [
+  { action: "reflection_mutate", limit: 30, window: "1 m" },
+];
+
+export const exportRules: RateRule[] = [{ action: "export", limit: 5, window: "10 m" }];
+
 export const guestSearchRules: RateRule[] = [
   { action: "search_ip", limit: 60, window: "1 m" },
 ];

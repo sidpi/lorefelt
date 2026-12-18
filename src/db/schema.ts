@@ -13,30 +13,46 @@ import type { AuthorTier, DialogueStatus } from "../lib/types";
 
 const now = () => new Date();
 
-export const users = sqliteTable("users", {
-  id: text("id").primaryKey(),
-  discordId: text("discord_id").notNull().unique(),
-  username: text("username").notNull(),
-  displayName: text("display_name").notNull(),
-  avatarUrl: text("avatar_url"),
-  role: text("role").$type<"user" | "mod" | "admin">().notNull().default("user"),
-  trustScore: integer("trust_score").notNull().default(0),
-  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().$defaultFn(now),
-  lastSeenAt: integer("last_seen_at", { mode: "timestamp_ms" }).notNull().$defaultFn(now),
-});
+export const users = sqliteTable(
+  "users",
+  {
+    id: text("id").primaryKey(),
+    discordId: text("discord_id").notNull().unique(),
+    username: text("username").notNull(),
+    displayName: text("display_name").notNull(),
+    avatarUrl: text("avatar_url"),
+    bio: text("bio"),
+    displayNameCustomized: integer("display_name_customized", { mode: "boolean" })
+      .notNull()
+      .default(false),
+    hideSpoilers: integer("hide_spoilers", { mode: "boolean" }).notNull().default(true),
+    role: text("role").$type<"user" | "mod" | "admin">().notNull().default("user"),
+    trustScore: integer("trust_score").notNull().default(0),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().$defaultFn(now),
+    lastSeenAt: integer("last_seen_at", { mode: "timestamp_ms" }).notNull().$defaultFn(now),
+  },
+  (t) => [
+    index("users_username_idx").on(t.username),
+    check("users_bio_length_check", sql`bio IS NULL OR length(bio) <= 280`),
+  ],
+);
 
-export const guestSessions = sqliteTable("guest_sessions", {
-  id: text("id").primaryKey(),
-  displayName: text("display_name").notNull(),
-  ipHash: text("ip_hash").notNull(),
-  uaHash: text("ua_hash").notNull(),
-  isBlocked: integer("is_blocked", { mode: "boolean" }).notNull().default(false),
-  claimedByUserId: text("claimed_by_user_id").references(() => users.id, {
-    onDelete: "set null",
-  }),
-  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().$defaultFn(now),
-  expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
-});
+export const guestSessions = sqliteTable(
+  "guest_sessions",
+  {
+    id: text("id").primaryKey(),
+    displayName: text("display_name").notNull(),
+    ipHash: text("ip_hash").notNull(),
+    uaHash: text("ua_hash").notNull(),
+    isBlocked: integer("is_blocked", { mode: "boolean" }).notNull().default(false),
+    claimedByUserId: text("claimed_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().$defaultFn(now),
+    expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (t) => [index("guest_sessions_claimed_by_user_id_idx").on(t.claimedByUserId)],
+);
 
 export const games = sqliteTable("games", {
   id: integer("id").primaryKey(),
@@ -126,6 +142,8 @@ export const reflections = sqliteTable(
   },
   (t) => [
     index("reflections_dialogue_id_created_at_idx").on(t.dialogueId, t.createdAt),
+    index("reflections_author_user_id_idx").on(t.authorUserId, t.createdAt),
+    index("reflections_author_guest_id_idx").on(t.authorGuestId, t.createdAt),
     check("reflections_body_length_check", sql`length(body) <= 2000`),
     check(
       "reflections_single_author_check",
@@ -172,6 +190,8 @@ export const votes = sqliteTable(
     uniqueIndex("votes_dialogue_user_unique").on(t.dialogueId, t.voterUserId),
     uniqueIndex("votes_dialogue_guest_unique").on(t.dialogueId, t.voterGuestId),
     index("votes_dialogue_id_idx").on(t.dialogueId),
+    index("votes_voter_user_id_idx").on(t.voterUserId),
+    index("votes_voter_guest_id_idx").on(t.voterGuestId),
     check(
       "votes_single_voter_check",
       sql`((voter_user_id IS NOT NULL) + (voter_guest_id IS NOT NULL)) = 1`,
@@ -214,6 +234,8 @@ export const reports = sqliteTable(
   },
   (t) => [
     index("reports_dialogue_id_idx").on(t.dialogueId),
+    index("reports_reporter_user_id_idx").on(t.reporterUserId),
+    index("reports_reporter_guest_id_idx").on(t.reporterGuestId),
     check(
       "reports_single_reporter_check",
       sql`((reporter_user_id IS NOT NULL) + (reporter_guest_id IS NOT NULL)) = 1`,

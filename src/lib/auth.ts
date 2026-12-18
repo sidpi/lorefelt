@@ -1,10 +1,19 @@
 import { sql } from "drizzle-orm";
+import { cookies } from "next/headers";
 import NextAuth from "next-auth";
 import Discord from "next-auth/providers/discord";
 import type { DiscordProfile } from "next-auth/providers/discord";
 import authConfig from "../../auth.config";
 import { users } from "@/db/schema";
-import { getDb } from "./api";
+import {
+  GUEST_COOKIE_NAME,
+  claimGuestSession,
+  envValue,
+  getAppEnv,
+  getDb,
+  resolveGuestSecret,
+  verifyGuestToken,
+} from "./api";
 
 interface LocalUser {
   id: string;
@@ -47,7 +56,12 @@ async function upsertDiscordUser(
     })
     .onConflictDoUpdate({
       target: users.discordId,
-      set: { username, displayName, avatarUrl, lastSeenAt: now },
+      set: {
+        username,
+        displayName: sql`CASE WHEN users.display_name_customized = 1 THEN users.display_name ELSE excluded.display_name END`,
+        avatarUrl,
+        lastSeenAt: now,
+      },
     });
 
   const row = await db.get<{ id: string; display_name: string; avatar_url: string | null }>(
@@ -56,8 +70,6 @@ async function upsertDiscordUser(
   if (!row) return null;
   return { id: row.id, displayName: row.display_name, avatarUrl: row.avatar_url };
 }
-
-import { getAppEnv } from "./api";
 
 const AUTH_ENV_KEYS = [
   "AUTH_SECRET",
@@ -106,6 +118,24 @@ export async function getAuth(): Promise<ReturnType<typeof NextAuth>> {
         user.id = local.id;
         user.name = local.displayName;
         user.image = local.avatarUrl;
+
+        try {
+          const cookieStore = await cookies();
+          const guestToken = cookieStore.get(GUEST_COOKIE_NAME)?.value;
+          if (guestToken) {
+            const appEnv = await getAppEnv();
+            const secret = resolveGuestSecret(envValue(appEnv, "GUEST_SESSION_SECRET"));
+            const payload = await verifyGuestToken(guestToken, secret);
+            if (payload) {
+              const db = await getDb();
+              await claimGuestSession(db, payload.id, local.id);
+              cookieStore.delete(GUEST_COOKIE_NAME);
+            }
+          }
+        } catch (error) {
+          console.warn("guest_claim_on_signin_failed", error);
+        }
+
         return true;
       },
     },

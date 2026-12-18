@@ -12,11 +12,14 @@ import {
 } from "./api";
 import { getAuth } from "./auth";
 
+export const SPOILER_COOKIE_NAME = "lorefelt_spoilers";
+
 export type Actor = ActorRef;
 
 export interface ServerActor extends Actor {
   username?: string | null;
   expiresAt?: string | null;
+  hideSpoilers?: boolean;
 }
 
 export async function guestSecret(): Promise<string> {
@@ -40,8 +43,9 @@ async function resolveActorInternal(guestToken: string | undefined): Promise<Ser
       username: string;
       display_name: string;
       avatar_url: string | null;
+      hide_spoilers: number | boolean;
     }>(
-      sql`SELECT id, username, display_name, avatar_url FROM users WHERE id = ${userId} LIMIT 1`,
+      sql`SELECT id, username, display_name, avatar_url, hide_spoilers FROM users WHERE id = ${userId} LIMIT 1`,
     );
     if (row) {
       return {
@@ -50,6 +54,7 @@ async function resolveActorInternal(guestToken: string | undefined): Promise<Ser
         handle: row.display_name,
         avatarUrl: row.avatar_url,
         username: row.username,
+        hideSpoilers: Boolean(row.hide_spoilers),
       };
     }
     return {
@@ -100,4 +105,23 @@ export async function resolveActor(request: NextRequest): Promise<Actor | null> 
 export async function resolveServerActor(): Promise<ServerActor | null> {
   const cookieStore = await cookies();
   return resolveActorInternal(cookieStore.get(GUEST_COOKIE_NAME)?.value);
+}
+
+export async function resolveSpoilerDefault(explicitParam?: string): Promise<"hide" | "show"> {
+  if (explicitParam === "show" || explicitParam === "hide") {
+    return explicitParam;
+  }
+
+  const cookieStore = await cookies();
+  const cookieValue = cookieStore.get(SPOILER_COOKIE_NAME)?.value;
+  if (cookieValue === "show" || cookieValue === "hide") {
+    return cookieValue;
+  }
+
+  const actor = await resolveActorInternal(cookieStore.get(GUEST_COOKIE_NAME)?.value);
+  if (actor?.tier === "discord" && actor.hideSpoilers !== undefined) {
+    return actor.hideSpoilers ? "hide" : "show";
+  }
+
+  return "hide";
 }
