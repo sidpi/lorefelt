@@ -54,7 +54,7 @@ async function GameDetailContent({ params, searchParams }: GameDetailPageProps) 
   if (spoilers !== "hide") feedQuery.set("spoilers", spoilers);
 
   const [gameResult, feedResult] = await Promise.all([
-    fetchServerApi<GameDetail>(`/api/games/${encodeURIComponent(slug)}`),
+    fetchServerApi<GameDetail>(API_ROUTES.game(slug)),
     fetchServerApi<DialogueListResponse>(`${API_ROUTES.feed}?${feedQuery.toString()}`),
   ]);
 

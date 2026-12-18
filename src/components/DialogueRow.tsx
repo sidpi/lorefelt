@@ -23,7 +23,7 @@ export function DialogueRow({ dialogue, showCover = true }: DialogueRowProps) {
 
   return (
     <article className="hairline-b py-7 first:pt-2">
-      <div className="flex items-start gap-5">
+      <div className="flex items-start gap-[22px]">
         {showCover ? (
           <Link href={`/games/${dialogue.game.slug}`} className="shrink-0">
             <GameCover
@@ -55,7 +55,7 @@ export function DialogueRow({ dialogue, showCover = true }: DialogueRowProps) {
             </>
           ) : (
             <>
-              <blockquote className="quote-measure font-serif text-xl leading-snug text-ink sm:text-[22px]">
+              <blockquote className="quote-measure font-serif text-xl leading-[31px] text-ink sm:text-[22px]">
                 <Link href={`/quotes/${dialogue.id}`} className="hover:text-ink-body">
                   {formatCurlyQuote(dialogue.quoteText)}
                 </Link>
@@ -92,12 +92,12 @@ export function DialogueRow({ dialogue, showCover = true }: DialogueRowProps) {
               {visibleTags.length > 0 ? (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span className="inline-flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex flex-wrap items-center gap-1.5 text-ink-muted">
                     {visibleTags.map((tag, idx) => (
                       <span key={tag.slug} className="inline-flex items-center gap-1.5">
                         {idx > 0 ? <span aria-hidden="true">·</span> : null}
                         <Link href={`/?tag=${encodeURIComponent(tag.slug)}`} className="hover:text-ink">
-                          #{tag.slug}
+                          {tag.name}
                         </Link>
                       </span>
                     ))}

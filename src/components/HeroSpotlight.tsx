@@ -27,7 +27,7 @@ export function HeroSpotlight({ dialogue }: HeroSpotlightProps) {
           </Link>
         </p>
 
-        <blockquote className="quote-measure font-serif text-3xl italic leading-tight tracking-tight text-ink sm:text-[40px] sm:leading-[1.2]">
+        <blockquote className="quote-measure font-serif text-[32px] italic leading-[1.2] tracking-[-0.6px] text-ink sm:text-[40px]">
           <Link href={`/quotes/${dialogue.id}`} className="hover:text-ink-body">
             {formatCurlyQuote(dialogue.quoteText)}
           </Link>
@@ -60,7 +60,7 @@ export function HeroSpotlight({ dialogue }: HeroSpotlightProps) {
                 {" "}
                 ·{" "}
                 <Link href={`/?tag=${encodeURIComponent(firstTag.slug)}`} className="hover:text-ink">
-                  #{firstTag.slug}
+                  {firstTag.name}
                 </Link>
               </>
             ) : null}

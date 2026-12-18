@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import type { GameSummary } from "@/lib/types";
+import { API_ROUTES, type GameSummary } from "@/lib/types";
 import { fetchServerApi } from "@/components/server-api";
 import { GameCover } from "@/components/GameCover";
 import { RateLimitBanner } from "@/components/RateLimitBanner";
@@ -16,7 +16,7 @@ interface GamesIndexResponse {
 }
 
 async function GamesIndexContent() {
-  const result = await fetchServerApi<GamesIndexResponse>("/api/games");
+  const result = await fetchServerApi<GamesIndexResponse>(API_ROUTES.games);
   const games = result.data?.items ?? [];
 
   return (

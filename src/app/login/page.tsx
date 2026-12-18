@@ -8,9 +8,9 @@ export const metadata: Metadata = {
 
 export default function LoginPage() {
   return (
-    <div className="mx-auto max-w-4xl space-y-10 py-4">
+    <div className="mx-auto max-w-[920px] space-y-10 py-4">
       <header className="space-y-2">
-        <h1 className="font-serif text-3xl tracking-tight text-ink sm:text-[36px]">
+        <h1 className="font-serif text-3xl tracking-[-0.5px] text-ink sm:text-[36px] sm:leading-[44px]">
           Choose how you want to contribute
         </h1>
         <p className="max-w-[62ch] text-[15px] leading-relaxed text-ink-muted">
@@ -19,9 +19,9 @@ export default function LoginPage() {
         </p>
       </header>
 
-      <div className="grid gap-10 md:grid-cols-[1fr_1px_1fr] md:gap-12">
+      <div className="grid gap-10 md:grid-cols-[1fr_1px_1fr] md:gap-14">
         <section aria-label="Sign in with Discord" className="space-y-4">
-          <h2 className="font-serif text-2xl font-medium text-ink">Sign in with Discord</h2>
+          <h2 className="font-serif text-[26px] font-medium leading-[32px] text-ink">Sign in with Discord</h2>
           <p className="text-sm text-accent">Recommended for regular contributors.</p>
 
           <ul className="space-y-2.5 text-sm leading-relaxed text-ink-body">
@@ -44,7 +44,7 @@ export default function LoginPage() {
         <div aria-hidden="true" className="hidden bg-hairline md:block" />
 
         <section aria-label="Continue as a guest" className="space-y-4">
-          <h2 className="font-serif text-2xl font-medium text-ink">Continue as a guest</h2>
+          <h2 className="font-serif text-[26px] font-medium leading-[32px] text-ink">Continue as a guest</h2>
           <p className="text-sm leading-relaxed text-ink-muted">
             Pick a handle to publish right away. Guest posts have daily posting limits to prevent
             spam, and votes from Discord members count more heavily in Top.

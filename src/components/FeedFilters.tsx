@@ -114,7 +114,7 @@ export function FeedFilters({
             <option value="">Any mood</option>
             {tags.map((tag) => (
               <option key={tag.slug} value={tag.slug}>
-                #{tag.slug}
+                {tag.name}
               </option>
             ))}
           </select>

@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import type { Tag } from "@/lib/types";
+import { API_ROUTES, type Tag } from "@/lib/types";
 import { fetchServerApi } from "@/components/server-api";
 import { RateLimitBanner } from "@/components/RateLimitBanner";
 
@@ -19,7 +19,7 @@ interface TagsIndexResponse {
 }
 
 async function TagsIndexContent() {
-  const result = await fetchServerApi<TagsIndexResponse>("/api/tags");
+  const result = await fetchServerApi<TagsIndexResponse>(API_ROUTES.tags);
   const tags = result.data?.items ?? [];
 
   return (
@@ -51,9 +51,9 @@ async function TagsIndexContent() {
                 className="flex items-baseline justify-between gap-4 py-3.5 transition-colors hover:bg-surface/60"
               >
                 <div>
-                  <span className="text-sm font-medium text-ink">#{tag.slug}</span>
-                  {tag.name && tag.name.toLowerCase() !== tag.slug.toLowerCase() ? (
-                    <span className="ml-2 text-xs text-ink-muted">{tag.name}</span>
+                  <span className="text-sm font-medium text-ink">{tag.name}</span>
+                  {tag.slug && tag.name.toLowerCase() !== tag.slug.toLowerCase() ? (
+                    <span className="ml-2 text-xs text-ink-muted">{tag.slug}</span>
                   ) : null}
                 </div>
                 {typeof tag.quoteCount === "number" ? (

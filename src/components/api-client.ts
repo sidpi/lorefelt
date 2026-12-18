@@ -12,14 +12,31 @@ export function formatCurlyQuote(raw: string): string {
   return `“${stripped || trimmed}”`;
 }
 
-export function formatRelativeDate(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+// Pure string parser so SSR/prerendering never calls Date.now() or new Date().
+export function formatIsoDateStatic(iso: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  if (!match) return "";
+  const year = match[1];
+  const monthIdx = Number.parseInt(match[2], 10) - 1;
+  const day = Number.parseInt(match[3], 10);
+  const month = MONTHS[monthIdx];
+  if (!month || Number.isNaN(day)) return "";
+  return `${month} ${day}, ${year}`;
 }
 
 export async function parseApiError(response: Response): Promise<ApiError> {

@@ -9,8 +9,9 @@ import {
   type ApiError,
   type Reflection,
 } from "@/lib/types";
-import { formatRelativeDate, parseApiError } from "@/components/api-client";
+import { parseApiError } from "@/components/api-client";
 import { RateLimitBanner } from "@/components/RateLimitBanner";
+import { RelativeDate } from "@/components/RelativeDate";
 
 interface ReflectionComposerProps {
   dialogueId: string;
@@ -89,7 +90,12 @@ export function ReflectionComposer({
                   <p className="mt-2 text-xs text-ink-muted">
                     {isDiscord ? `@${item.author.handle} ✓` : `${item.author.handle} (Guest)`}
                     {item.isOriginalPoster ? " · Original poster" : ""}
-                    {item.createdAt ? ` · ${formatRelativeDate(item.createdAt)}` : ""}
+                    {item.createdAt ? (
+                      <>
+                        {" "}
+                        · <RelativeDate iso={item.createdAt} />
+                      </>
+                    ) : null}
                   </p>
                 </article>
               );

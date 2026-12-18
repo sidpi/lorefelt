@@ -150,5 +150,8 @@ export const API_ROUTES = {
   vote: (id: string) => `/api/dialogues/${id}/vote`,
   reflect: (id: string) => `/api/dialogues/${id}/reflections`,
   gameSearch: "/api/games/search",
+  game: (slug: string) => `/api/games/${encodeURIComponent(slug)}`,
+  games: "/api/games",
+  tags: "/api/tags",
   guestSession: "/api/guest/session",
 } as const;

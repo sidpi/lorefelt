@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { ApiError, DialogueDetail } from "@/lib/types";
-import { formatCurlyQuote, formatRelativeDate } from "@/components/api-client";
+import { formatCurlyQuote } from "@/components/api-client";
 import { GameCover } from "@/components/GameCover";
 import { RateLimitBanner } from "@/components/RateLimitBanner";
+import { RelativeDate } from "@/components/RelativeDate";
 import { VoteButton } from "@/components/VoteButton";
 
 interface DialogueDetailViewProps {
@@ -93,7 +94,7 @@ export function DialogueDetailView({ dialogue }: DialogueDetailViewProps) {
               {dialogue.createdAt ? (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span>{formatRelativeDate(dialogue.createdAt)}</span>
+                  <RelativeDate iso={dialogue.createdAt} />
                 </>
               ) : null}
 
@@ -107,7 +108,7 @@ export function DialogueDetailView({ dialogue }: DialogueDetailViewProps) {
               {dialogue.tags.length > 0 ? (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span className="inline-flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex flex-wrap items-center gap-1.5 text-ink-muted">
                     {dialogue.tags.map((tag, idx) => (
                       <span key={tag.slug} className="inline-flex items-center gap-1.5">
                         {idx > 0 ? <span aria-hidden="true">·</span> : null}
@@ -115,7 +116,7 @@ export function DialogueDetailView({ dialogue }: DialogueDetailViewProps) {
                           href={`/?tag=${encodeURIComponent(tag.slug)}`}
                           className="hover:text-ink"
                         >
-                          #{tag.slug}
+                          {tag.name}
                         </Link>
                       </span>
                     ))}

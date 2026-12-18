@@ -53,8 +53,8 @@ async function FeedContent({ searchParams }: HomePageProps) {
 
   const [feedResult, gamesResult, tagsResult] = await Promise.all([
     fetchServerApi<DialogueListResponse>(feedPath),
-    fetchServerApi<{ items: GameSummary[] }>("/api/games"),
-    fetchServerApi<{ items: (Tag & { quoteCount?: number })[] }>("/api/tags"),
+    fetchServerApi<{ items: GameSummary[] }>(API_ROUTES.games),
+    fetchServerApi<{ items: (Tag & { quoteCount?: number })[] }>(API_ROUTES.tags),
   ]);
 
   const items = feedResult.data?.items ?? [];
@@ -101,7 +101,7 @@ async function FeedContent({ searchParams }: HomePageProps) {
 
       {feedResult.error ? <RateLimitBanner error={feedResult.error} /> : null}
 
-      <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_280px] lg:gap-16">
+      <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-20">
         <section aria-label="Dialogue stream">
           {streamItems.length === 0 ? (
             <div className="hairline-b py-12">
@@ -197,7 +197,7 @@ async function FeedContent({ searchParams }: HomePageProps) {
                       href={`/?tag=${encodeURIComponent(t.slug)}`}
                       className="hover:text-ink"
                     >
-                      #{t.slug}
+                      {t.name}
                     </Link>
                   </span>
                 ))}

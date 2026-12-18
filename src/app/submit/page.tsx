@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import type { GameDetail } from "@/lib/types";
+import { API_ROUTES, type GameDetail } from "@/lib/types";
 import { fetchServerApi } from "@/components/server-api";
 import { SubmitComposer } from "@/components/SubmitComposer";
 
@@ -19,18 +19,16 @@ async function SubmitContent({ searchParams }: SubmitPageProps) {
 
   let initialGame = null;
   if (gameParam) {
-    const gameRes = await fetchServerApi<GameDetail>(
-      `/api/games/${encodeURIComponent(gameParam)}`
-    );
+    const gameRes = await fetchServerApi<GameDetail>(API_ROUTES.game(gameParam));
     if (gameRes.data) {
       initialGame = gameRes.data;
     }
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-7">
+    <div className="mx-auto max-w-[720px] space-y-7">
       <header className="space-y-2">
-        <h1 className="font-serif text-3xl tracking-tight text-ink sm:text-[34px]">
+        <h1 className="font-serif text-3xl tracking-[-0.5px] text-ink sm:text-[34px] sm:leading-[40px]">
           Share a line that stayed with you
         </h1>
         <p className="text-sm text-ink-muted">

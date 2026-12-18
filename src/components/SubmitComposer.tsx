@@ -434,7 +434,7 @@ export function SubmitComposer({ initialGame = null }: SubmitComposerProps) {
                       selected ? "font-medium text-accent" : "text-ink-muted hover:text-ink"
                     }`}
                   >
-                    #{slug}
+                    {slug.replace(/-/g, " ")}
                     {selected ? " ✓" : ""}
                   </button>
                 );
@@ -510,7 +510,7 @@ export function SubmitComposer({ initialGame = null }: SubmitComposerProps) {
             ) : null}
             {tagSlugs.length > 0 ? (
               <p className="text-xs text-ink-muted">
-                {tagSlugs.map((slug) => `#${slug}`).join(" · ")}
+                {tagSlugs.map((slug) => slug.replace(/-/g, " ")).join(" · ")}
               </p>
             ) : null}
           </div>
