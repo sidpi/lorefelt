@@ -104,6 +104,8 @@ export const dialogues = sqliteTable(
     index("dialogues_game_id_created_at_idx").on(t.gameId, t.createdAt),
     index("dialogues_weighted_score_idx").on(t.weightedScore),
     index("dialogues_status_created_at_idx").on(t.status, t.createdAt),
+    index("dialogues_author_user_id_idx").on(t.authorUserId, t.createdAt),
+    index("dialogues_author_guest_id_idx").on(t.authorGuestId, t.createdAt),
   ],
 );
 

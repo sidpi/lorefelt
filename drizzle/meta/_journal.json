@@ -15,6 +15,13 @@
       "when": 1797587154004,
       "tag": "0001_fts5_dialogues",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797606515967,
+      "tag": "0002_magical_moondragon",
+      "breakpoints": true
     }
   ]
 }

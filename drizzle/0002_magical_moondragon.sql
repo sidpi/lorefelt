@@ -1,0 +1,2 @@
+CREATE INDEX `dialogues_author_user_id_idx` ON `dialogues` (`author_user_id`,`created_at`);--> statement-breakpoint
+CREATE INDEX `dialogues_author_guest_id_idx` ON `dialogues` (`author_guest_id`,`created_at`);

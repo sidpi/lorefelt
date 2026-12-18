@@ -1,12 +1,13 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import type { D1Database } from "@cloudflare/workers-types";
-import { eq, sql, type SQL } from "drizzle-orm";
+import { and, eq, sql, type SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { drizzle } from "drizzle-orm/d1";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import * as schema from "@/db/schema";
 import {
+  bookmarks,
   dialogueTags,
   dialogues,
   gameGenres,
@@ -36,6 +37,7 @@ import {
   type GameDetail,
   type GameSummary,
   type Genre,
+  type ProfileStats,
   type Reflection,
   type Tag,
 } from "@/lib/types";
@@ -1060,6 +1062,110 @@ export async function toggleVote(
     voteCount: updated?.vote_count ?? 0,
     weightedScore: updated?.weighted_score ?? 0,
     hasVoted: !existing,
+  };
+}
+
+export type BookmarkResult =
+  | { status: "ok"; isBookmarked: boolean }
+  | { status: "not_found" };
+
+export async function toggleBookmark(
+  db: AppDb,
+  dialogueId: string,
+  userId: string,
+): Promise<BookmarkResult> {
+  const dialogue = await db.get<{ id: string }>(
+    sql`SELECT id FROM dialogues WHERE id = ${dialogueId} AND status = 'published' LIMIT 1`,
+  );
+  if (!dialogue) return { status: "not_found" };
+
+  const existing = await db.get<{ dialogue_id: string }>(
+    sql`SELECT dialogue_id
+        FROM bookmarks
+        WHERE user_id = ${userId} AND dialogue_id = ${dialogueId}
+        LIMIT 1`,
+  );
+
+  if (existing) {
+    await db
+      .delete(bookmarks)
+      .where(and(eq(bookmarks.userId, userId), eq(bookmarks.dialogueId, dialogueId)));
+    return { status: "ok", isBookmarked: false };
+  }
+
+  await db
+    .insert(bookmarks)
+    .values({ userId, dialogueId, createdAt: new Date() })
+    .onConflictDoNothing();
+  return { status: "ok", isBookmarked: true };
+}
+
+export async function listAuthorDialogues(
+  db: AppDb,
+  actor: ActorRef,
+  limit = 50,
+): Promise<Dialogue[]> {
+  const safeLimit = Math.max(1, Math.min(Math.trunc(limit), 100));
+  const authorFilter =
+    actor.tier === "discord"
+      ? sql`d.author_user_id = ${actor.id}`
+      : sql`d.author_guest_id = ${actor.id}`;
+  const rows = await db.all<FeedRow>(
+    sql`${feedSelect(actor)}
+        WHERE ${authorFilter} AND d.status = 'published'
+        ORDER BY d.created_at DESC
+        LIMIT ${safeLimit}`,
+  );
+  return rows.map(mapFeedRow);
+}
+
+export async function listBookmarkedDialogues(
+  db: AppDb,
+  actor: ActorRef,
+  limit = 50,
+): Promise<Dialogue[]> {
+  if (actor.tier !== "discord") return [];
+  const safeLimit = Math.max(1, Math.min(Math.trunc(limit), 100));
+  const rows = await db.all<FeedRow>(
+    sql`${feedSelect(actor)}
+        JOIN bookmarks b ON b.dialogue_id = d.id
+        WHERE b.user_id = ${actor.id} AND d.status = 'published'
+        ORDER BY b.created_at DESC
+        LIMIT ${safeLimit}`,
+  );
+  return rows.map(mapFeedRow);
+}
+
+export async function getProfileStats(db: AppDb, actor: ActorRef): Promise<ProfileStats> {
+  const submittedPromise =
+    actor.tier === "discord"
+      ? db.get<{ count: number }>(
+          sql`SELECT COUNT(*) AS count
+              FROM dialogues
+              WHERE author_user_id = ${actor.id} AND status = 'published'`,
+        )
+      : db.get<{ count: number }>(
+          sql`SELECT COUNT(*) AS count
+              FROM dialogues
+              WHERE author_guest_id = ${actor.id} AND status = 'published'`,
+        );
+
+  const savedPromise =
+    actor.tier === "discord"
+      ? db.get<{ count: number }>(
+          sql`SELECT COUNT(*) AS count
+              FROM bookmarks b
+              JOIN dialogues d ON d.id = b.dialogue_id
+              WHERE b.user_id = ${actor.id} AND d.status = 'published'`,
+        )
+      : Promise.resolve({ count: 0 });
+
+  const [submittedRow, savedRow] = await Promise.all([submittedPromise, savedPromise]);
+
+  return {
+    submittedCount: Number(submittedRow?.count ?? 0),
+    savedCount: Number(savedRow?.count ?? 0),
+    reflectionCount: 0,
   };
 }
 

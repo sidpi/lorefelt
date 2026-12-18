@@ -97,6 +97,8 @@ export const guestReflectionRules: RateRule[] = [
 
 export const voteRules: RateRule[] = [{ action: "vote", limit: 60, window: "1 m" }];
 
+export const bookmarkRules: RateRule[] = [{ action: "bookmark", limit: 60, window: "1 m" }];
+
 export const guestSearchRules: RateRule[] = [
   { action: "search_ip", limit: 60, window: "1 m" },
 ];

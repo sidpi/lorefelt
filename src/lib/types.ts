@@ -120,6 +120,16 @@ export interface VoteResponse {
   hasVoted: boolean;
 }
 
+export interface BookmarkResponse {
+  isBookmarked: boolean;
+}
+
+export interface ProfileStats {
+  submittedCount: number;
+  savedCount: number;
+  reflectionCount: number;
+}
+
 export interface GameSearchResponse {
   items: GameSummary[];
   /** false when the query was answered from the local D1 cache only. */
@@ -148,6 +158,7 @@ export const API_ROUTES = {
   feed: "/api/dialogues",
   dialogue: (id: string) => `/api/dialogues/${id}`,
   vote: (id: string) => `/api/dialogues/${id}/vote`,
+  bookmark: (id: string) => `/api/dialogues/${id}/bookmark`,
   reflect: (id: string) => `/api/dialogues/${id}/reflections`,
   gameSearch: "/api/games/search",
   game: (slug: string) => `/api/games/${encodeURIComponent(slug)}`,
