@@ -5,6 +5,8 @@ import { API_ROUTES, type Tag } from "@/lib/types";
 import { fetchServerApi } from "@/components/server-api";
 import { RateLimitBanner } from "@/components/RateLimitBanner";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Tags",
   description: "Browse moods and moments across Lorefelt.",

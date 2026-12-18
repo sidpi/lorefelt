@@ -7,6 +7,8 @@ import { DialogueDetailView } from "@/components/DialogueDetailView";
 import { RateLimitBanner } from "@/components/RateLimitBanner";
 import { ReflectionComposer } from "@/components/ReflectionComposer";
 
+export const dynamic = "force-dynamic";
+
 interface QuoteDetailPageProps {
   params: Promise<{ id: string }>;
 }

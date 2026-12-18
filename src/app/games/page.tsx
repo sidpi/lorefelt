@@ -6,6 +6,8 @@ import { fetchServerApi } from "@/components/server-api";
 import { GameCover } from "@/components/GameCover";
 import { RateLimitBanner } from "@/components/RateLimitBanner";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Games",
   description: "Browse games with saved dialogue lines on Lorefelt.",

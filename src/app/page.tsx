@@ -14,6 +14,8 @@ import { FeedFilters } from "@/components/FeedFilters";
 import { HeroSpotlight } from "@/components/HeroSpotlight";
 import { RateLimitBanner } from "@/components/RateLimitBanner";
 
+export const dynamic = "force-dynamic";
+
 interface HomePageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }

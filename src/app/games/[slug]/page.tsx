@@ -13,6 +13,8 @@ import { FeedFilters } from "@/components/FeedFilters";
 import { GameCover } from "@/components/GameCover";
 import { RateLimitBanner } from "@/components/RateLimitBanner";
 
+export const dynamic = "force-dynamic";
+
 interface GameDetailPageProps {
   params: Promise<{ slug: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
