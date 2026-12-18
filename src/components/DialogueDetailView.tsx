@@ -133,7 +133,10 @@ export function DialogueDetailView({
   return (
     <section aria-label="Dialogue detail" className="hairline-b pb-8">
       <div className="flex flex-col items-start gap-7 sm:flex-row sm:gap-10">
-        <Link href={`/games/${dialogue.game.slug}`} className="shrink-0">
+        <Link
+          href={`/games/${dialogue.game.slug}`}
+          className="shrink-0 transition-editorial hover:opacity-85 active:scale-[0.98]"
+        >
           <GameCover
             coverImageId={dialogue.game.coverImageId}
             gameName={dialogue.game.name}
@@ -144,18 +147,21 @@ export function DialogueDetailView({
 
         <div className="min-w-0 flex-1 space-y-4">
           <p className="text-[13px] text-ink-muted">
-            <Link href="/games" className="hover:text-ink">
+            <Link href="/games" className="transition-editorial hover:text-ink">
               Games
             </Link>{" "}
             /{" "}
-            <Link href={`/games/${dialogue.game.slug}`} className="hover:text-ink">
+            <Link
+              href={`/games/${dialogue.game.slug}`}
+              className="transition-editorial hover:text-ink"
+            >
               {dialogue.game.name}
               {yearLabel}
             </Link>
           </p>
 
           {editing ? (
-            <form onSubmit={handleSaveEdit} className="space-y-4 pt-1">
+            <form onSubmit={handleSaveEdit} className="animate-lore-enter space-y-4 pt-1">
               {canEditQuote ? (
                 <div className="space-y-1.5">
                   <div className="flex items-baseline justify-between gap-4">
@@ -176,7 +182,7 @@ export function DialogueDetailView({
                     value={editQuoteText}
                     onChange={(e) => setEditQuoteText(e.target.value)}
                     maxLength={MAX_QUOTE_LENGTH + 50}
-                    className="w-full max-w-[62ch] rounded-md border border-hairline bg-surface px-3.5 py-3 font-serif text-xl leading-relaxed text-ink placeholder:text-ink-muted focus:border-accent"
+                    className="w-full max-w-[62ch] rounded-md border border-hairline bg-surface px-3.5 py-3 font-serif text-xl leading-relaxed text-ink transition-editorial placeholder:text-ink-muted focus:border-accent"
                   />
                 </div>
               ) : (
@@ -203,7 +209,7 @@ export function DialogueDetailView({
                     onChange={(e) => setEditCharacterName(e.target.value)}
                     maxLength={120}
                     placeholder="e.g. Kim Kitsuragi"
-                    className="w-full rounded-md border border-hairline bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-accent"
+                    className="w-full rounded-md border border-hairline bg-surface px-3 py-2 text-sm text-ink transition-editorial placeholder:text-ink-muted focus:border-accent"
                   />
                 </div>
 
@@ -218,7 +224,7 @@ export function DialogueDetailView({
                     onChange={(e) => setEditContextNote(e.target.value)}
                     maxLength={200}
                     placeholder="e.g. Whirling-in-Rags, Day 3"
-                    className="w-full rounded-md border border-hairline bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-accent"
+                    className="w-full rounded-md border border-hairline bg-surface px-3 py-2 text-sm text-ink transition-editorial placeholder:text-ink-muted focus:border-accent"
                   />
                 </div>
               </div>
@@ -228,7 +234,7 @@ export function DialogueDetailView({
                   type="checkbox"
                   checked={editIsSpoiler}
                   onChange={(e) => setEditIsSpoiler(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded border-hairline bg-surface accent-accent"
+                  className="mt-0.5 h-4 w-4 rounded border-hairline bg-surface accent-accent transition-editorial"
                 />
                 <span>Contains late-game spoilers</span>
               </label>
@@ -241,7 +247,7 @@ export function DialogueDetailView({
                     (canEditQuote &&
                       (!editQuoteText.trim() || editQuoteText.length > MAX_QUOTE_LENGTH))
                   }
-                  className="rounded-md bg-accent px-4 py-1.5 text-xs font-semibold text-accent-ink disabled:opacity-40"
+                  className="rounded-md bg-accent px-4 py-1.5 text-xs font-semibold text-accent-ink transition-editorial hover:opacity-90 active:scale-[0.97] disabled:opacity-40"
                 >
                   {savingEdit ? "Saving…" : "Save changes"}
                 </button>
@@ -252,7 +258,7 @@ export function DialogueDetailView({
                     setActionError(null);
                   }}
                   disabled={savingEdit}
-                  className="rounded-md border border-hairline px-3.5 py-1.5 text-xs font-medium text-ink-body hover:text-ink disabled:opacity-60"
+                  className="rounded-md border border-hairline px-3.5 py-1.5 text-xs font-medium text-ink-body transition-editorial hover:bg-surface-raised hover:text-ink active:scale-[0.97] disabled:opacity-60"
                 >
                   Cancel
                 </button>
@@ -268,13 +274,13 @@ export function DialogueDetailView({
                 type="button"
                 aria-expanded={revealed}
                 onClick={() => setManuallyRevealed(true)}
-                className="rounded-md border border-hairline bg-surface px-4 py-2.5 text-sm font-medium text-accent transition-colors hover:bg-surface-raised"
+                className="rounded-md border border-hairline bg-surface px-4 py-2.5 text-sm font-medium text-accent transition-editorial hover:bg-surface-raised active:scale-[0.97]"
               >
                 Dialogue and scene hidden — click to reveal
               </button>
             </div>
           ) : (
-            <>
+            <div className={manuallyRevealed ? "animate-lore-enter space-y-4" : "space-y-4"}>
               <blockquote className="quote-measure font-serif text-2xl leading-snug text-ink sm:text-3xl">
                 {formatCurlyQuote(dialogue.quoteText)}
               </blockquote>
@@ -291,7 +297,7 @@ export function DialogueDetailView({
                   {dialogue.opReflection.body}
                 </p>
               ) : null}
-            </>
+            </div>
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
@@ -301,7 +307,7 @@ export function DialogueDetailView({
                 {isDiscord && dialogue.author.username ? (
                   <Link
                     href={`/u/${encodeURIComponent(dialogue.author.username)}`}
-                    className="text-ink-body hover:text-ink hover:underline"
+                    className="text-ink-body transition-editorial hover:text-ink hover:underline"
                   >
                     @{dialogue.author.handle} ✓
                   </Link>
@@ -335,7 +341,7 @@ export function DialogueDetailView({
                         {idx > 0 ? <span aria-hidden="true">·</span> : null}
                         <Link
                           href={`/?tag=${encodeURIComponent(tag.slug)}`}
-                          className="hover:text-ink"
+                          className="transition-editorial hover:text-ink"
                         >
                           {tag.name}
                         </Link>
@@ -349,12 +355,12 @@ export function DialogueDetailView({
                 <>
                   <span aria-hidden="true">·</span>
                   {confirmingRemove ? (
-                    <span className="inline-flex items-center gap-2">
+                    <span className="animate-lore-enter inline-flex items-center gap-2">
                       <button
                         type="button"
                         onClick={handleRemove}
                         disabled={removing}
-                        className="font-medium text-danger hover:underline disabled:opacity-60"
+                        className="font-medium text-danger transition-editorial hover:underline active:scale-[0.97] disabled:opacity-60"
                       >
                         {removing ? "Removing…" : "Confirm remove"}
                       </button>
@@ -362,7 +368,7 @@ export function DialogueDetailView({
                         type="button"
                         onClick={() => setConfirmingRemove(false)}
                         disabled={removing}
-                        className="text-ink-muted hover:text-ink disabled:opacity-60"
+                        className="text-ink-muted transition-editorial hover:text-ink active:scale-[0.97] disabled:opacity-60"
                       >
                         Cancel
                       </button>
@@ -372,7 +378,7 @@ export function DialogueDetailView({
                       <button
                         type="button"
                         onClick={startEditing}
-                        className="text-ink-body hover:text-ink hover:underline"
+                        className="text-ink-body transition-editorial hover:text-ink hover:underline active:scale-[0.97]"
                       >
                         Edit
                       </button>
@@ -383,7 +389,7 @@ export function DialogueDetailView({
                           setEditing(false);
                           setConfirmingRemove(true);
                         }}
-                        className="text-ink-muted hover:text-danger hover:underline"
+                        className="text-ink-muted transition-editorial hover:text-danger hover:underline active:scale-[0.97]"
                       >
                         Remove
                       </button>

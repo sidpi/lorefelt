@@ -24,6 +24,7 @@ export function ReflectionComposer({
 }: ReflectionComposerProps) {
   const router = useRouter();
   const [reflections, setReflections] = useState<Reflection[]>(initialReflections);
+  const [newReflectionIds, setNewReflectionIds] = useState<Set<string>>(() => new Set());
   const [body, setBody] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -126,7 +127,9 @@ export function ReflectionComposer({
 
       const data = (await response.json()) as { reflection?: Reflection };
       if (data.reflection) {
-        setReflections((prev) => [...prev, data.reflection!]);
+        const created = data.reflection;
+        setNewReflectionIds((prev) => new Set(prev).add(created.id));
+        setReflections((prev) => [...prev, created]);
       }
       setBody("");
       router.refresh();
@@ -162,12 +165,16 @@ export function ReflectionComposer({
               const isDiscord = item.author.tier === "discord";
               const isEditing = editingId === item.id;
               const isConfirmingRemove = confirmingRemoveId === item.id;
+              const isNew = newReflectionIds.has(item.id);
               return (
-                <article key={item.id} className="py-5 first:pt-0">
+                <article
+                  key={item.id}
+                  className={`py-5 first:pt-0 ${isNew ? "animate-lore-enter" : ""}`}
+                >
                   {isEditing ? (
                     <form
                       onSubmit={(e) => handleSaveEdit(e, item.id)}
-                      className="max-w-[62ch] space-y-3"
+                      className="animate-lore-enter max-w-[62ch] space-y-3"
                     >
                       <div className="flex items-baseline justify-between gap-4">
                         <label
@@ -192,7 +199,7 @@ export function ReflectionComposer({
                         value={editBody}
                         onChange={(e) => setEditBody(e.target.value)}
                         maxLength={MAX_REFLECTION_LENGTH + 50}
-                        className="w-full rounded-md border border-hairline bg-surface px-3.5 py-2.5 text-sm leading-relaxed text-ink placeholder:text-ink-muted focus:border-accent"
+                        className="w-full rounded-md border border-hairline bg-surface px-3.5 py-2.5 text-sm leading-relaxed text-ink transition-editorial placeholder:text-ink-muted focus:border-accent"
                       />
                       <div className="flex flex-wrap items-center gap-3">
                         <button
@@ -202,7 +209,7 @@ export function ReflectionComposer({
                             !editBody.trim() ||
                             editBody.length > MAX_REFLECTION_LENGTH
                           }
-                          className="rounded-md bg-accent px-4 py-1.5 text-xs font-semibold text-accent-ink disabled:opacity-40"
+                          className="rounded-md bg-accent px-4 py-1.5 text-xs font-semibold text-accent-ink transition-editorial hover:opacity-90 active:scale-[0.97] disabled:opacity-40"
                         >
                           {savingEditId === item.id ? "Saving…" : "Save"}
                         </button>
@@ -213,7 +220,7 @@ export function ReflectionComposer({
                             setItemError(null);
                           }}
                           disabled={savingEditId === item.id}
-                          className="rounded-md border border-hairline px-3 py-1.5 text-xs font-medium text-ink-body hover:text-ink disabled:opacity-60"
+                          className="rounded-md border border-hairline px-3 py-1.5 text-xs font-medium text-ink-body transition-editorial hover:bg-surface-raised hover:text-ink active:scale-[0.97] disabled:opacity-60"
                         >
                           Cancel
                         </button>
@@ -230,7 +237,7 @@ export function ReflectionComposer({
                       {isDiscord && item.author.username ? (
                         <Link
                           href={`/u/${encodeURIComponent(item.author.username)}`}
-                          className="text-ink-body hover:text-ink hover:underline"
+                          className="text-ink-body transition-editorial hover:text-ink hover:underline active:scale-[0.97]"
                         >
                           @{item.author.handle} ✓
                         </Link>
@@ -250,12 +257,12 @@ export function ReflectionComposer({
                       <>
                         <span aria-hidden="true">·</span>
                         {isConfirmingRemove ? (
-                          <span className="inline-flex items-center gap-2">
+                          <span className="animate-lore-enter inline-flex items-center gap-2">
                             <button
                               type="button"
                               onClick={() => handleRemove(item.id)}
                               disabled={removingId === item.id}
-                              className="font-medium text-danger hover:underline disabled:opacity-60"
+                              className="font-medium text-danger transition-editorial hover:underline active:scale-[0.97] disabled:opacity-60"
                             >
                               {removingId === item.id ? "Removing…" : "Confirm remove"}
                             </button>
@@ -263,7 +270,7 @@ export function ReflectionComposer({
                               type="button"
                               onClick={() => setConfirmingRemoveId(null)}
                               disabled={removingId === item.id}
-                              className="text-ink-muted hover:text-ink disabled:opacity-60"
+                              className="text-ink-muted transition-editorial hover:text-ink active:scale-[0.97] disabled:opacity-60"
                             >
                               Cancel
                             </button>
@@ -278,7 +285,7 @@ export function ReflectionComposer({
                                 setConfirmingRemoveId(null);
                                 setItemError(null);
                               }}
-                              className="text-ink-body hover:text-ink hover:underline"
+                              className="text-ink-body transition-editorial hover:text-ink hover:underline active:scale-[0.97]"
                             >
                               Edit
                             </button>
@@ -289,7 +296,7 @@ export function ReflectionComposer({
                                 setEditingId(null);
                                 setItemError(null);
                               }}
-                              className="text-ink-muted hover:text-danger hover:underline"
+                              className="text-ink-muted transition-editorial hover:text-danger hover:underline active:scale-[0.97]"
                             >
                               Remove
                             </button>
@@ -327,12 +334,15 @@ export function ReflectionComposer({
             onChange={(e) => setBody(e.target.value)}
             maxLength={MAX_REFLECTION_LENGTH + 50}
             placeholder="Write what this scene meant to you…"
-            className="w-full max-w-[62ch] rounded-md border border-hairline bg-surface px-3.5 py-3 text-sm leading-relaxed text-ink placeholder:text-ink-muted focus:border-accent"
+            className="w-full max-w-[62ch] rounded-md border border-hairline bg-surface px-3.5 py-3 text-sm leading-relaxed text-ink transition-editorial placeholder:text-ink-muted focus:border-accent"
           />
 
           <p className="max-w-[62ch] text-xs leading-relaxed text-ink-muted">
             You need either a Discord sign-in or an active guest pass to post a reflection.{" "}
-            <Link href="/login" className="text-accent hover:underline">
+            <Link
+              href="/login"
+              className="text-accent transition-editorial hover:underline active:scale-[0.97]"
+            >
               Sign in or start a guest pass
             </Link>
             .
@@ -344,7 +354,7 @@ export function ReflectionComposer({
             <button
               type="submit"
               disabled={submitting || !body.trim() || body.length > MAX_REFLECTION_LENGTH}
-              className="rounded-md bg-accent px-5 py-2 text-[13px] font-semibold text-accent-ink disabled:opacity-40"
+              className="rounded-md bg-accent px-5 py-2 text-[13px] font-semibold text-accent-ink transition-editorial hover:opacity-90 active:scale-[0.97] disabled:opacity-40"
             >
               {submitting ? "Posting…" : "Post reflection"}
             </button>

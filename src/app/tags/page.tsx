@@ -50,16 +50,18 @@ async function TagsIndexContent() {
             <li key={tag.slug}>
               <Link
                 href={`/?tag=${encodeURIComponent(tag.slug)}`}
-                className="flex items-baseline justify-between gap-4 py-3.5 transition-colors hover:bg-surface/60"
+                className="group flex items-baseline justify-between gap-4 py-3.5 transition-editorial duration-150 hover:bg-surface/60 active:bg-surface-raised"
               >
                 <div>
-                  <span className="text-sm font-medium text-ink">{tag.name}</span>
+                  <span className="text-sm font-medium text-ink transition-editorial group-hover:text-ink-body">
+                    {tag.name}
+                  </span>
                   {tag.slug && tag.name.toLowerCase() !== tag.slug.toLowerCase() ? (
                     <span className="ml-2 text-xs text-ink-muted">{tag.slug}</span>
                   ) : null}
                 </div>
                 {typeof tag.quoteCount === "number" ? (
-                  <span className="font-mono text-xs text-ink-muted tabular">
+                  <span className="font-mono text-xs text-ink-muted tabular transition-editorial group-hover:text-ink-body">
                     {tag.quoteCount} {tag.quoteCount === 1 ? "line" : "lines"}
                   </span>
                 ) : null}

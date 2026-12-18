@@ -9,7 +9,7 @@ export async function HeaderAuth() {
     return (
       <Link
         href="/profile"
-        className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-full border border-hairline px-3 text-sm text-ink-body hover:text-ink"
+        className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-full border border-hairline px-3 text-sm text-ink-body transition-editorial hover:border-ink/30 hover:bg-surface-raised hover:text-ink active:scale-[0.98]"
       >
         {actor.avatarUrl ? (
           <img
@@ -37,7 +37,7 @@ export async function HeaderAuth() {
     return (
       <Link
         href="/profile"
-        className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-full border border-hairline px-3 text-sm text-ink-body hover:text-ink"
+        className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-full border border-hairline px-3 text-sm text-ink-body transition-editorial hover:border-ink/30 hover:bg-surface-raised hover:text-ink active:scale-[0.98]"
       >
         <span className="max-w-[110px] truncate">{actor.handle}</span>
         <span className="hidden text-xs text-ink-muted sm:inline">Guest</span>
@@ -48,7 +48,7 @@ export async function HeaderAuth() {
   return (
     <Link
       href="/login"
-      className="inline-flex h-9 items-center whitespace-nowrap rounded-full border border-hairline px-3 text-sm text-ink-body hover:text-ink"
+      className="inline-flex h-9 items-center whitespace-nowrap rounded-full border border-hairline px-3 text-sm text-ink-body transition-editorial hover:border-ink/30 hover:bg-surface-raised hover:text-ink active:scale-[0.98]"
     >
       <span className="hidden sm:inline">Sign in with Discord</span>
       <span className="sm:hidden">Sign in</span>

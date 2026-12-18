@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Inter, JetBrains_Mono, Newsreader } from "next/font/google";
 import { HeaderAuth } from "@/components/HeaderAuth";
+import { HeaderNav } from "@/components/HeaderNav";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
@@ -15,12 +16,6 @@ export const metadata: Metadata = {
   description: "The video game lines that stayed with you.",
 };
 
-const NAV = [
-  { href: "/", label: "Feed" },
-  { href: "/games", label: "Games" },
-  { href: "/tags", label: "Tags" },
-];
-
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
@@ -32,7 +27,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <div className="mx-auto max-w-5xl px-4 sm:px-5">
             <div className="flex h-14 items-center justify-between gap-3">
               <h1 className="whitespace-nowrap">
-                <Link href="/" className="inline-flex items-center">
+                <Link
+                  href="/"
+                  className="inline-flex items-center transition-editorial hover:opacity-85 active:scale-[0.98]"
+                >
                   <img
                     src="/logo.png"
                     alt="Lorefelt"
@@ -44,20 +42,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 </Link>
               </h1>
 
-              <nav className="hidden items-center gap-5 text-sm text-ink-muted sm:flex">
-                {NAV.map((item) => (
-                  <Link key={item.href} href={item.href} className="hover:text-ink">
-                    {item.label}
-                  </Link>
-                ))}
-              </nav>
+              <HeaderNav variant="desktop" />
 
               <div className="flex shrink-0 items-center gap-2">
                 <Suspense
                   fallback={
                     <span
                       aria-hidden="true"
-                      className="inline-flex h-9 w-20 rounded-full border border-hairline bg-surface sm:w-32"
+                      className="inline-flex h-9 w-20 rounded-full border border-hairline bg-surface motion-safe:animate-pulse sm:w-32"
                     />
                   }
                 >
@@ -65,20 +57,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 </Suspense>
                 <Link
                   href="/submit"
-                  className="inline-flex h-9 items-center whitespace-nowrap rounded-full bg-accent px-3 text-sm font-medium text-accent-ink"
+                  className="inline-flex h-9 items-center whitespace-nowrap rounded-full bg-accent px-3 text-sm font-medium text-accent-ink transition-editorial hover:opacity-90 active:scale-[0.97]"
                 >
                   Post a line
                 </Link>
               </div>
             </div>
 
-            <nav className="hairline-t flex items-center gap-5 py-2 text-sm text-ink-muted sm:hidden">
-              {NAV.map((item) => (
-                <Link key={item.href} href={item.href} className="hover:text-ink">
-                  {item.label}
-                </Link>
-              ))}
-            </nav>
+            <HeaderNav variant="mobile" />
           </div>
         </header>
 
@@ -91,10 +77,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <p>Lorefelt is a fan archive. All dialogue belongs to its respective game and studio.</p>
             </div>
             <nav aria-label="Legal" className="flex items-center gap-4">
-              <Link href="/terms" className="hover:text-ink">
+              <Link href="/terms" className="transition-editorial hover:text-ink">
                 Terms of Service
               </Link>
-              <Link href="/privacy" className="hover:text-ink">
+              <Link href="/privacy" className="transition-editorial hover:text-ink">
                 Privacy Policy
               </Link>
             </nav>

@@ -9,11 +9,13 @@ interface RateLimitBannerProps {
 }
 
 export function RateLimitBanner({ error, className = "" }: RateLimitBannerProps) {
+  const [trackedError, setTrackedError] = useState<ApiError | null>(error);
   const [secondsLeft, setSecondsLeft] = useState<number>(error?.retryAfterSeconds ?? 0);
 
-  useEffect(() => {
+  if (error !== trackedError) {
+    setTrackedError(error);
     setSecondsLeft(error?.retryAfterSeconds ?? 0);
-  }, [error]);
+  }
 
   useEffect(() => {
     if (secondsLeft <= 0) return;
@@ -33,7 +35,7 @@ export function RateLimitBanner({ error, className = "" }: RateLimitBannerProps)
     <div
       role="status"
       aria-live="polite"
-      className={`rounded-md border px-4 py-3 text-sm ${
+      className={`animate-lore-enter rounded-md border px-4 py-3 text-sm ${
         isRateLimited
           ? "border-hairline bg-surface text-ink-body"
           : "border-danger/40 bg-surface text-danger"

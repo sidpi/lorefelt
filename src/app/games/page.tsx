@@ -43,7 +43,7 @@ async function GamesIndexContent() {
           <div className="mt-5">
             <Link
               href="/submit"
-              className="inline-flex rounded-md bg-accent px-4 py-2 text-xs font-semibold text-accent-ink"
+              className="inline-flex rounded-md bg-accent px-4 py-2 text-xs font-semibold text-accent-ink transition-editorial hover:opacity-90 active:scale-[0.97]"
             >
               Post a line
             </Link>
@@ -55,7 +55,7 @@ async function GamesIndexContent() {
             <li key={game.id}>
               <Link
                 href={`/games/${game.slug}`}
-                className="flex items-center justify-between gap-4 py-4 transition-colors hover:bg-surface/60"
+                className="group flex items-center justify-between gap-4 py-4 transition-editorial duration-150 hover:bg-surface/60 active:bg-surface-raised"
               >
                 <div className="flex min-w-0 items-center gap-4">
                   <GameCover
@@ -65,13 +65,15 @@ async function GamesIndexContent() {
                     height={64}
                   />
                   <div className="min-w-0">
-                    <p className="truncate font-serif text-lg text-ink">{game.name}</p>
+                    <p className="truncate font-serif text-lg text-ink transition-editorial group-hover:text-ink-body">
+                      {game.name}
+                    </p>
                     <p className="text-xs text-ink-muted">
                       {game.releaseYear ?? "Year unknown"}
                     </p>
                   </div>
                 </div>
-                <span className="shrink-0 font-mono text-xs text-ink-muted tabular">
+                <span className="shrink-0 font-mono text-xs text-ink-muted tabular transition-editorial group-hover:text-ink-body">
                   {game.quoteCount} {game.quoteCount === 1 ? "line" : "lines"}
                 </span>
               </Link>
