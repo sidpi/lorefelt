@@ -17,6 +17,20 @@ import {
 } from "@/lib/api";
 import { checkRateLimit, guestSessionRules } from "@/lib/ratelimit";
 
+/**
+ * Exposes the public Turnstile site key from runtime Worker env (`wrangler.jsonc` vars)
+ * so client components still work when `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is not inlined at build time.
+ */
+export async function GET() {
+  try {
+    const env = await getAppEnv();
+    const siteKey = envValue(env, "NEXT_PUBLIC_TURNSTILE_SITE_KEY")?.trim() || null;
+    return jsonResponse({ siteKey }, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    return serverError(error);
+  }
+}
+
 export async function POST(request: NextRequest) {
   try {
     const env = await getAppEnv();

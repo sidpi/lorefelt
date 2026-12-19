@@ -57,6 +57,7 @@ export interface AppEnv {
   AUTH_DISCORD_SECRET?: string;
   GUEST_SESSION_SECRET?: string;
   TURNSTILE_SECRET_KEY?: string;
+  NEXT_PUBLIC_TURNSTILE_SITE_KEY?: string;
   TWITCH_CLIENT_ID?: string;
   TWITCH_CLIENT_SECRET?: string;
   UPSTASH_REDIS_REST_URL?: string;
@@ -383,7 +384,8 @@ export async function verifyTurnstile(
   token: string,
   ip: string,
 ): Promise<boolean> {
-  if (!secret) {
+  const trimmedSecret = secret?.trim();
+  if (!trimmedSecret) {
     if (process.env.NODE_ENV === "production") {
       if (!warnedTurnstile) {
         warnedTurnstile = true;
@@ -398,16 +400,26 @@ export async function verifyTurnstile(
     return true;
   }
 
+  const trimmedToken = token.trim();
+  if (!trimmedToken) return false;
+
   try {
-    const body = new URLSearchParams({ secret, response: token });
+    const body = new URLSearchParams({ secret: trimmedSecret, response: trimmedToken });
     if (ip && ip !== "unknown") body.set("remoteip", ip);
     const response = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
       method: "POST",
       body,
     });
     if (!response.ok) return false;
-    const result = (await response.json()) as { success?: boolean };
-    return result.success === true;
+    const result = (await response.json()) as {
+      success?: boolean;
+      "error-codes"?: string[];
+    };
+    if (result.success !== true) {
+      console.warn("Turnstile verification rejected:", result["error-codes"] ?? ["unknown"]);
+      return false;
+    }
+    return true;
   } catch {
     return false;
   }

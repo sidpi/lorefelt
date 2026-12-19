@@ -26,6 +26,7 @@ const {
   parseFeedParams,
   slugifyGameName,
   validateGuestHandle,
+  verifyTurnstile,
 } = await import("../src/lib/api");
 
 describe("feed params", () => {
@@ -99,5 +100,49 @@ describe("slugs and search", () => {
     expect(buildFtsQuery("The City  is a machine")).toBe('"the"* AND "city"* AND "is"* AND "a"* AND "machine"*');
     expect(buildFtsQuery("a b c d e f g h").split(" AND ")).toHaveLength(6);
     expect(buildFtsQuery("!!!")).toBe("");
+  });
+});
+
+describe("turnstile verification", () => {
+  it("rejects empty or whitespace-only tokens when a secret is set", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    await expect(verifyTurnstile("secret-key", "   ", "1.2.3.4")).resolves.toBe(false);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    fetchSpy.mockRestore();
+  });
+
+  it("posts trimmed secret, token, and remoteip to Cloudflare siteverify", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify({ success: true }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    await expect(verifyTurnstile("secret-key\n", "tok-123", "1.2.3.4")).resolves.toBe(true);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchSpy.mock.calls[0]!;
+    expect(url).toBe("https://challenges.cloudflare.com/turnstile/v0/siteverify");
+    expect(init?.method).toBe("POST");
+    const params = init?.body as URLSearchParams;
+    expect(params.get("secret")).toBe("secret-key");
+    expect(params.get("response")).toBe("tok-123");
+    expect(params.get("remoteip")).toBe("1.2.3.4");
+    fetchSpy.mockRestore();
+  });
+
+  it("returns false when Cloudflare siteverify rejects the token", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify({ success: false, "error-codes": ["invalid-input-response"] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    await expect(verifyTurnstile("secret-key", "bad-token", "unknown")).resolves.toBe(false);
+    expect(warnSpy).toHaveBeenCalled();
+    fetchSpy.mockRestore();
+    warnSpy.mockRestore();
   });
 });
