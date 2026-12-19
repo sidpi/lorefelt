@@ -176,6 +176,24 @@ async function LoginContent() {
           <GuestLoginForm />
         </section>
       </div>
+
+      <p className="hairline-t pt-6 text-xs leading-relaxed text-ink-muted">
+        By continuing, you agree to the{" "}
+        <Link
+          href="/terms"
+          className="text-ink underline decoration-hairline underline-offset-4 transition-editorial hover:text-accent focus-visible:text-accent"
+        >
+          Terms of Service
+        </Link>{" "}
+        and{" "}
+        <Link
+          href="/privacy"
+          className="text-ink underline decoration-hairline underline-offset-4 transition-editorial hover:text-accent focus-visible:text-accent"
+        >
+          Privacy Policy
+        </Link>
+        .
+      </p>
     </div>
   );
 }
