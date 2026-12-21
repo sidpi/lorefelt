@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Inter, JetBrains_Mono, Newsreader } from "next/font/google";
 import { HeaderAuth } from "@/components/HeaderAuth";
 import { HeaderNav } from "@/components/HeaderNav";
+import { MediaSessionPresence } from "@/components/MediaSessionPresence";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
@@ -69,6 +70,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </header>
 
         <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-5 sm:py-8">{children}</main>
+
+        <MediaSessionPresence />
 
         <footer className="hairline-t">
           <div className="mx-auto flex max-w-5xl flex-col gap-2 px-4 py-6 text-xs text-ink-muted sm:flex-row sm:items-end sm:justify-between sm:px-5">
