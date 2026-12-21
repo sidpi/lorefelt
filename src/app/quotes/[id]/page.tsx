@@ -4,6 +4,7 @@ import Link from "next/link";
 import { API_ROUTES, type DialogueDetail } from "@/lib/types";
 import { resolveSpoilerDefault } from "@/lib/session";
 import { fetchServerApi } from "@/components/server-api";
+import { igdbCoverUrl } from "@/components/api-client";
 import { DialogueDetailView } from "@/components/DialogueDetailView";
 import { RateLimitBanner } from "@/components/RateLimitBanner";
 import { ReflectionComposer } from "@/components/ReflectionComposer";
@@ -14,9 +15,53 @@ interface QuoteDetailPageProps {
   params: Promise<{ id: string }>;
 }
 
-export const metadata: Metadata = {
-  title: "Dialogue",
-};
+export async function generateMetadata({
+  params,
+}: QuoteDetailPageProps): Promise<Metadata> {
+  const { id } = await params;
+  const canonical = `/quotes/${encodeURIComponent(id)}`;
+  const { data: dialogue } = await fetchServerApi<DialogueDetail>(API_ROUTES.dialogue(id));
+
+  if (!dialogue) {
+    return {
+      title: "Dialogue",
+      alternates: { canonical },
+      robots: { index: false, follow: false },
+    };
+  }
+
+  const title = dialogue.characterName
+    ? `${dialogue.characterName} — ${dialogue.game.name}`
+    : `${dialogue.game.name} quote`;
+
+  const trimmedQuote = dialogue.quoteText.trim();
+  const snippet =
+    trimmedQuote.length > 150 ? `${trimmedQuote.slice(0, 149)}…` : trimmedQuote;
+  const description = dialogue.isSpoiler
+    ? `A spoiler-marked line from ${dialogue.game.name} on Lorefelt.`
+    : `"${snippet}"${dialogue.characterName ? ` — ${dialogue.characterName}` : ""} (${dialogue.game.name})`;
+
+  const coverUrl = igdbCoverUrl(dialogue.game.coverImageId);
+
+  return {
+    title,
+    description,
+    alternates: { canonical },
+    openGraph: {
+      title,
+      description,
+      type: "article",
+      url: canonical,
+      ...(coverUrl ? { images: [{ url: coverUrl, alt: `${dialogue.game.name} cover art` }] } : {}),
+    },
+    twitter: {
+      card: coverUrl ? "summary_large_image" : "summary",
+      title,
+      description,
+      ...(coverUrl ? { images: [coverUrl] } : {}),
+    },
+  };
+}
 
 async function QuoteDetailContent({ params }: QuoteDetailPageProps) {
   const { id } = await params;

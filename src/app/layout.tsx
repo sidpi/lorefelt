@@ -14,6 +14,30 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://lore.sidcandev.in"),
   title: { default: "Lorefelt", template: "%s — Lorefelt" },
   description: "The video game lines that stayed with you.",
+  alternates: {
+    canonical: "./",
+  },
+  openGraph: {
+    type: "website",
+    siteName: "Lorefelt",
+    title: "Lorefelt",
+    description: "The video game lines that stayed with you.",
+    url: "https://lore.sidcandev.in",
+    images: [{ url: "/logo.png", alt: "Lorefelt" }],
+  },
+  twitter: {
+    card: "summary",
+    title: "Lorefelt",
+    description: "The video game lines that stayed with you.",
+    images: ["/logo.png"],
+  },
+};
+
+const websiteJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: "Lorefelt",
+  url: "https://lore.sidcandev.in",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -69,6 +93,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </header>
 
         <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-5 sm:py-8">{children}</main>
+
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
+        />
 
         <footer className="hairline-t">
           <div className="mx-auto flex max-w-5xl flex-col gap-2 px-4 py-6 text-xs text-ink-muted sm:flex-row sm:items-end sm:justify-between sm:px-5">

@@ -9,6 +9,7 @@ import {
 } from "@/lib/types";
 import { resolveSpoilerDefault } from "@/lib/session";
 import { fetchServerApi } from "@/components/server-api";
+import { igdbCoverUrl } from "@/components/api-client";
 import { DialogueRow } from "@/components/DialogueRow";
 import { FeedFilters } from "@/components/FeedFilters";
 import { GameCover } from "@/components/GameCover";
@@ -41,8 +42,39 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
+  const canonical = `/games/${encodeURIComponent(slug)}`;
+  const { data: game } = await fetchServerApi<GameDetail>(API_ROUTES.game(slug));
+
+  if (!game) {
+    return {
+      title: slug.replace(/-/g, " "),
+      alternates: { canonical },
+    };
+  }
+
+  const description = `Memorable video game quotes and reflections from ${game.name}${
+    game.releaseYear ? ` (${game.releaseYear})` : ""
+  } on Lorefelt.`;
+  const coverUrl = igdbCoverUrl(game.coverImageId);
+  const gameCanonical = `/games/${encodeURIComponent(game.slug)}`;
+
   return {
-    title: slug.replace(/-/g, " "),
+    title: game.name,
+    description,
+    alternates: { canonical: gameCanonical },
+    openGraph: {
+      title: game.name,
+      description,
+      type: "website",
+      url: gameCanonical,
+      ...(coverUrl ? { images: [{ url: coverUrl, alt: `${game.name} cover art` }] } : {}),
+    },
+    twitter: {
+      card: coverUrl ? "summary_large_image" : "summary",
+      title: game.name,
+      description,
+      ...(coverUrl ? { images: [coverUrl] } : {}),
+    },
   };
 }
 

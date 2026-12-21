@@ -7,6 +7,7 @@ import { SubmitComposer } from "@/components/SubmitComposer";
 export const metadata: Metadata = {
   title: "Post a line",
   description: "Share a memorable video game line and why it stayed with you.",
+  robots: { index: false, follow: false },
 };
 
 interface SubmitPageProps {

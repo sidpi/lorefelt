@@ -29,6 +29,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Profile",
   description: "Your shared lines, reflections, saved bookmarks, and settings on Lorefelt.",
+  robots: { index: false, follow: false },
 };
 
 const PAGE_SIZE = 20;

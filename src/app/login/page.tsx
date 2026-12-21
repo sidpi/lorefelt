@@ -11,6 +11,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Sign in",
   description: "Sign in with Discord or continue as a guest on Lorefelt.",
+  robots: { index: false, follow: false },
 };
 
 async function LoginContent() {
